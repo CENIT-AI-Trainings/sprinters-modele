@@ -4,6 +4,11 @@
 # Lancé automatiquement à la création du Codespace ; on peut aussi le relancer :
 #     bash .devcontainer/installer_ia.sh
 set -u
+# L'installateur d'Ollama a besoin de zstd (absent de l'image Python du Codespace).
+if ! command -v zstd >/dev/null; then
+  echo "Installation de zstd..."
+  sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zstd > /dev/null 2>&1
+fi
 if ! command -v ollama >/dev/null; then
   echo "Installation d'Ollama (quelques minutes)..."
   curl -fsSL https://ollama.com/install.sh | sh
