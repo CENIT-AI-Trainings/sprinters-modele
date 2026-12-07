@@ -12,7 +12,6 @@
     "vscode": {
       "extensions": ["ms-python.python"],
       "settings": {
-        "security.workspace.trust.enabled": false,
         "files.autoSave": "afterDelay",
         "editor.fontSize": 16,
         "editor.fontLigatures": false,
