@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Une idée sur une branche · AI Sprinters 2.2</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 2.2 · ANIMATION</div><h1>Une idée sur une branche</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK2="#7BD88F";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+
+// ---- cadre de code (fond sombre, police à chasse fixe, coloration simple) ----
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const KW=/\b(git)\b/g, FN=/\b(checkout|commit|merge)\b/g;
+function coul(s){
+  let c=s.startsWith("#")?0:s.indexOf(" #"), code=s, com="";
+  if(c>=0){ code=s.slice(0,c); com=s.slice(c); }
+  const h=code.split(/("[^"]*")/).map((p,k)=>k%2?`<tspan fill="#9FD49F">${esc(p)}</tspan>`:esc(p).replace(KW,`<tspan fill="${GOLD}">$1</tspan>`).replace(FN,`<tspan fill="#8EC5FF">$1</tspan>`)).join("");
+  return h+(com?`<tspan fill="${MUTED}">${esc(com)}</tspan>`:"");
+}
+function code(x,y,w,h,titre,lines,o={}){
+  const fs=o.fs||15, lh=o.lh||23, b0=y+(o.top||(titre?46:30));
+  const ly=k=>b0+k*lh-fs*0.35-(lh-2)/2;
+  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#0B1426" stroke="#2B3B5C" stroke-width="1.5"/>`;
+  if(titre) s+=[KO,GOLD,OK2].map((c,k)=>`<circle cx="${x+16+k*14}" cy="${y+16}" r="4" fill="${c}"/>`).join("")+T(x+64,y+21,titre,{a:'start',s:13,c:MUTED,m:1,w:400});
+  if(o.mark) Object.keys(o.mark).forEach(k=>{ s+=`<rect x="${x+6}" y="${ly(+k)}" width="${w-12}" height="${lh-2}" rx="4" fill="${o.mark[k]}" fill-opacity=".18" stroke="${o.mark[k]}" stroke-width="1.5"/>`; });
+  if(o.hl&&o.hl.length) s+=`<rect x="${x+6}" y="${ly(o.hl[0][0])}" width="${w-12}" height="${lh-2}" rx="4" fill="${GOLD}" fill-opacity=".3" stroke="${GOLD}" opacity="0"><set attributeName="opacity" to="1" begin="${o.hl[0][1]}s" fill="freeze"/>${o.hl.map(([k,t])=>`<set attributeName="y" to="${ly(k)}" begin="${t}s" fill="freeze"/>`).join("")}</rect>`;
+  lines.forEach((l,k)=>{ const ind=l.match(/^ */)[0].length;
+    const t=`<text x="${x+16+ind*fs*0.6}" y="${b0+k*lh}" font-size="${fs}" fill="${CREAM}" font-family="ui-monospace,Consolas,monospace">${coul(l.trimStart())}</text>`;
+    s+=o.fade?`<g class="fade" style="animation-delay:${(o.f0||0.2)+k*o.fade}s">${t}</g>`:t; });
+  return s;
+}
+// valeurs qui changent dans le temps : chacune apparaît puis s'efface quand la suivante arrive
+function seq(init,ch,draw){
+  const tl=(init!=null?[[init,0]]:[]).concat(ch); let h="";
+  tl.forEach(([v,t],j)=>{ const nx=tl[j+1];
+    h+=`<g opacity="${t===0?1:0}">${t===0?"":`<set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/>`}${nx?`<set attributeName="opacity" to="0" begin="${nx[1]}s" fill="freeze"/>`:""}${draw(v)}</g>`; });
+  return h;
+}
+const condCol=c=>{ const r=c.split("→")[1]||""; return /True/.test(r)?OK2:/False/.test(r)?KO:CREAM; };
+const card=(x,a,b,c,hi,d)=>`<g class="fade" style="animation-delay:${d}s"><rect x="${x}" y="110" width="210" height="160" rx="12" fill="${hi?GOLD:'#23314F'}"/>${T(x+105,165,a,{s:24,w:800,c:hi?NAVY:GOLD})}${T(x+105,205,b,{s:17,c:hi?NAVY:'#fff'})}${T(x+105,232,c,{s:17,c:hi?NAVY:'#fff'})}</g>`;
+
+// ---- graphe Git ----
+const MY=110, BY=230, BLEU="#5FB3D9";
+const C={c1:[160,MY,"v1 de l'app"],c2:[290,MY,"classe Ville"],b1:[450,BY,"ajoute un bonus"],b2:[590,BY,"règle le bonus"],m:[750,MY,"commit de fusion"]};
+function commit(key,o={}){ const [x,y,lab]=C[key], col=o.col||(y===MY?GOLD:BLEU), ly=y===MY?y-30:y+42;
+  const g=`<circle cx="${x}" cy="${y}" r="16" fill="${col}" stroke="${o.ring||'#fff'}" stroke-width="${o.ring?5:3}"/>${T(x,ly,lab,{s:15})}`;
+  return o.d!=null?`<g class="fade" style="animation-delay:${o.d}s">${g}</g>`:`<g>${g}</g>`; }
+function trait(p,col,len,b){ const base=`d="${p}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round"`;
+  return b==null?`<path ${base}/>`:`<path ${base} stroke-dasharray="${len}" stroke-dashoffset="${len}"><animate attributeName="stroke-dashoffset" from="${len}" to="0" dur="1.2s" begin="${b}s" fill="freeze"/></path>`; }
+const P_MAIN="M110,110 L880,110", P_BR="M290,110 C360,110 360,230 430,230 L590,230", P_MERGE="M590,230 C670,230 670,110 750,110";
+function pill(cx,cy,t,col,tc,d){ const w=t.length*9.5+26; const g=`<rect x="${cx-w/2}" y="${cy-14}" width="${w}" height="28" rx="14" fill="${col}"/>${T(cx,cy+5,t,{s:15,c:tc,m:1,w:700})}`;
+  return d!=null?`<g class="fade" style="animation-delay:${d}s">${g}</g>`:g; }
+function ici(cx,tip,dir,d){ const up=dir==="up";
+  const tri=up?`M${cx-8},${tip+12} L${cx+8},${tip+12} L${cx},${tip} Z`:`M${cx-8},${tip-12} L${cx+8},${tip-12} L${cx},${tip} Z`;
+  return `<g class="fade" style="animation-delay:${d}s"><path d="${tri}" fill="${CREAM}"/>${T(cx,up?tip+30:tip-18,"tu es ici",{s:13,c:CREAM,w:400})}</g>`; }
+const MAIN=()=>trait(P_MAIN,"#4A5B80",0,null)+pill(60,MY,"main",GOLD,NAVY);
+const BRANCHE=()=>trait(P_BR,BLEU,0,null)+pill(200,BY,"idee-bonus",BLEU,NAVY)+commit("b1")+commit("b2");
+const term=(lines,o={})=>code(40,296,880,96,"terminal",lines,Object.assign({fs:16,lh:24,top:42},o));
+
+const SCENES = [
+ { d:8, sous:"Ton projet avance sur <b>main</b> : chaque <b>commit</b> est une version sauvegardée.", draw:()=>
+   MAIN()+commit("c1",{d:.6})+commit("c2",{d:2.2})+ici(290,128,"up",3.2)
+   +term([`git commit -m "v1 de l'app"`,`git commit -m "classe Ville"`],{fade:1.6,f0:.4}) },
+ { d:9, sous:"Une idée risquée ? On crée une <b>branche</b> : une ligne de travail à côté de main.", draw:()=>
+   MAIN()+commit("c1")+commit("c2")+trait(P_BR,BLEU,500,1)+pill(200,BY,"idee-bonus",BLEU,NAVY,2)+ici(200,214,"down",3)
+   +term([`git checkout -b idee-bonus  # crée la branche et passe dessus`],{fade:1,f0:.3}) },
+ { d:9, sous:"Tes essais vont <b>sur la branche</b> : 2 commits, et rien ne change sur main.", draw:()=>
+   MAIN()+commit("c1")+commit("c2")+trait(P_BR,BLEU,0,null)+pill(200,BY,"idee-bonus",BLEU,NAVY)+commit("b1",{d:.8})+commit("b2",{d:2.6})+ici(590,212,"down",3.6)
+   +term([`git commit -m "ajoute un bonus"  # messages d'exemple`,`git commit -m "règle le bonus"`],{fade:1.8,f0:.5}) },
+ { d:9, sous:"Tu reviens sur main : <b>main marche toujours</b>, rien n'a bougé.", draw:()=>{
+   let h=MAIN()+`<g opacity=".45">${BRANCHE()}</g>`+commit("c1")+commit("c2");
+   ["c1","c2"].forEach(k=>{ const [x,y]=C[k]; h+=`<circle cx="${x}" cy="${y}" r="24" fill="none" stroke="${OK2}" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0" dur="1.6s" begin="1s" repeatCount="3"/></circle>`; });
+   return h+chip(390,18,260,"main marche toujours","#1F7A44",1.2)+ici(290,128,"up",2.5)
+   +term([`git checkout main  # retour sur main : l'app d'avant, intacte`],{fade:1,f0:.3}); } },
+ { d:9, sous:"<b>Si l'idée rate</b> : on laisse tomber la branche. main n'est <b>pas touchée</b>.", draw:()=>
+   MAIN()+`<g><animate attributeName="opacity" from="1" to="0.12" dur="1s" begin="1.5s" fill="freeze"/>${BRANCHE()}</g>`+commit("c1")+commit("c2")
+   +T(480,40,"Si l'idée rate…",{s:24,w:800,c:KO})
+   +`<g opacity="0"><set attributeName="opacity" to="1" begin="2.4s" fill="freeze"/><path d="M490,196 L550,264 M550,196 L490,264" stroke="${KO}" stroke-width="7" stroke-linecap="round"/></g>`
+   +chip(640,140,200,"main intacte","#1F7A44",3.2)+ici(290,128,"up",3.6)
+   +term([`git checkout main`,`# on laisse tomber idee-bonus : main n'a jamais bougé`],{fade:1.4,f0:.5}) },
+ { d:10, sous:"<b>Si l'idée marche</b> : depuis main, on <b>fusionne</b> la branche. Un commit de fusion réunit tout.", draw:()=>
+   MAIN()+BRANCHE()+commit("c1")+commit("c2")+T(480,40,"Si l'idée marche…",{s:24,w:800,c:OK2})
+   +trait(P_MERGE,BLEU,400,1.4)+commit("m",{d:2.6,ring:BLEU})+ici(750,128,"up",3.6)
+   +term([`git checkout main`,`git merge idee-bonus  # ramène les 2 commits dans main`],{fade:1,f0:.3}) },
+ { d:9, sous:"Les <b>4 commandes</b> : créer la branche, sauvegarder, revenir sur main, fusionner.", draw:()=>
+   T(480,44,"Les 4 commandes, dans l'ordre",{s:20,c:MUTED,w:400})
+   +code(80,64,800,240,"terminal",[`git checkout -b idee-bonus  # 1. crée la branche, y va`,`git commit -m "…"  # 2. sauvegarde tes essais`,`git checkout main  # 3. revient sur main`,`git merge idee-bonus  # 4. ramène l'idée dans main`],{fs:19,lh:44,top:66,hl:[[0,.6],[1,2.4],[2,4.2],[3,6]]})
+   +`<g class="fade" style="animation-delay:7s">${T(480,350,"Si l'idée rate : on revient sur main et on ne fusionne pas.",{s:18})}</g>` },
+ { d:9, sous:"À retenir : une branche permet <b>d'essayer sans casser</b> le projet.", draw:()=>{
+   const L=[["Branche","une ligne de travail","à côté de main"],["Essayer","commits sur la branche","main ne bouge pas"],["Ça rate ?","on laisse tomber","la branche"],["Ça marche ?","on fusionne","dans main"]];
+   return L.map(([a,b,c],k)=>card(40+k*230,a,b,c,k===3,.4*k)).join(""); } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

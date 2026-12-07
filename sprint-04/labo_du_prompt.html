@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le labo du prompt · AI Sprinters 4.2</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ok:#15803D; --ko:#B91C1C; --line:#D8CFBA; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:15px/1.45 system-ui,"Segoe UI",Arial,sans-serif; }
+  header { background:var(--navy); color:#fff; padding:14px 20px; border-bottom:3px solid var(--gold); }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:2px 0 0; font-size:22px; }
+  main { max-width:900px; margin:auto; padding:18px 20px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
+  @media (max-width:500px) { main { padding:14px 16px; } header { padding:12px 16px; } header h1 { font-size:20px; } }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; min-width:0; }
+  h2 { margin:0 0 10px; font-size:16px; color:var(--navy); }
+  h2 small { font:600 11px ui-monospace,Consolas,monospace; color:var(--gold); margin-right:6px; }
+  h3 { margin:14px 0 6px; font-size:14px; color:var(--navy); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--navy); background:#fff; color:var(--navy); border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button.plein { background:var(--navy); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .note { color:var(--muted); font-size:13px; }
+  details { margin-top:10px; } summary { cursor:pointer; color:var(--navy); font-weight:600; }
+  .source { margin:8px 0 0; padding:10px 12px; background:#FBF7EC; border-radius:6px; font-size:14px; }
+
+  /* Pièces du prompt */
+  .pieces { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  @media (max-width:640px) { .pieces { grid-template-columns:1fr; } }
+  .piece { text-align:left; display:block; width:100%; border:2px dashed var(--line); background:#fff; color:var(--ink); font-weight:400; padding:10px 12px; border-radius:8px; }
+  .piece b { display:flex; justify-content:space-between; gap:6px; color:var(--navy); font-size:14px; margin-bottom:4px; }
+  .piece b span { font:600 11px ui-monospace,Consolas,monospace; padding:1px 6px; border-radius:4px; background:#EEF2F7; color:var(--muted); white-space:nowrap; }
+  .piece em { font-style:normal; font-size:13px; color:var(--muted); display:block; }
+  .piece[aria-pressed="true"] { border:2px solid var(--gold); background:#FBF7EC; }
+  .piece[aria-pressed="true"] b span { background:var(--gold); color:var(--navy); }
+  .piece[aria-pressed="true"] em { color:var(--ink); }
+  .code { font:14px/1.5 ui-monospace,Consolas,monospace; background:var(--navy); color:#F3F4F6; border-radius:8px; padding:12px 14px; white-space:pre-wrap; overflow-wrap:anywhere; margin:10px 0 0; }
+  .code .lbl { color:var(--gold); }
+  .code .suite { color:#94A3B8; }
+
+  /* Pari */
+  .pari { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-top:14px; }
+  .pari p { margin:0 0 6px; font-weight:600; color:var(--navy); }
+  .pari button[aria-pressed="true"] { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+
+  /* Réponse */
+  .reponse { min-height:96px; border:2px solid var(--navy); border-radius:8px; padding:12px; font-size:17px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .reponse.vide { color:var(--muted); font-size:15px; }
+  mark { background:#FDE2E2; color:var(--ko); font-weight:700; border-radius:3px; padding:0 2px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  .compteur { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:baseline; margin-top:10px; }
+  .compteur .n { font:700 26px ui-monospace,Consolas,monospace; color:var(--navy); }
+  .compteur.trop .n { color:var(--ko); }
+  .compteur .alerte { color:var(--ko); font-weight:700; }
+  .verdict { border-left:4px solid var(--gold); background:#FBF7EC; padding:10px 12px; border-radius:6px; margin-top:10px; }
+  .verdict ul { margin:6px 0 0 18px; padding:0; }
+  .verdict li { margin:4px 0; }
+  .inv { color:var(--ko); font-weight:700; } .lue { color:var(--ok); font-weight:700; }
+
+  /* Tableau */
+  .tab-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 6px; text-align:left; vertical-align:top; }
+  th { color:var(--navy); font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  td.c { text-align:center; font-weight:700; width:2.6em; }
+  td.c.on { color:var(--ok); } td.c.off { color:var(--muted); }
+  td.m { font:700 14px ui-monospace,Consolas,monospace; white-space:nowrap; width:3.2em; }
+  td.m.trop { color:var(--ko); }
+  tr.pas-encore td { color:#B8B2A3; }
+  tr.courant td { background:#FBF7EC; }
+  .bilan { margin-top:12px; border:2px solid var(--gold); background:#FBF7EC; border-radius:8px; padding:12px 14px; }
+  .bilan b { color:var(--navy); }
+  footer { max-width:900px; margin:0 auto; padding:0 20px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">// AI SPRINTERS · SÉANCE 4.2 · LE LABO DU PROMPT</div>
+  <h1>Monte ton prompt, pièce par pièce</h1>
+</header>
+<main>
+  <section aria-labelledby="t1">
+    <h2 id="t1"><small>01</small>Ton prompt</h2>
+    <p style="margin:0 0 8px">Le club veut résumer le compte rendu d'un match avec son IA. Allume ou éteins les pièces du prompt, puis envoie-le.</p>
+    <details>
+      <summary>Le texte envoyé à l'IA (compte rendu du match)</summary>
+      <p class="source" id="source"></p>
+    </details>
+
+    <h3>Les pièces</h3>
+    <div class="pieces">
+      <button type="button" class="piece" id="p-c" aria-pressed="false">
+        <b>Contexte <span>ÉTEINT</span></b>
+        <em>« Voici le compte rendu d'un match de notre club de foot de jeunes. »</em>
+      </button>
+      <button type="button" class="piece" id="p-t" aria-pressed="false">
+        <b>Tâche précise <span>ÉTEINT</span></b>
+        <em>« Résume-le pour le groupe des parents » au lieu de « Résume ça »</em>
+      </button>
+      <button type="button" class="piece" id="p-f" aria-pressed="false">
+        <b>Format <span>ÉTEINT</span></b>
+        <em>« en une seule phrase de 20 mots maximum »</em>
+      </button>
+    </div>
+
+    <h3>Le prompt assemblé</h3>
+    <pre class="code" id="prompt" aria-live="polite"></pre>
+
+    <div class="pari" role="group" aria-labelledby="pari-q">
+      <p id="pari-q">Ton pari : combien de mots va-t-elle écrire ?</p>
+      <div class="row" style="margin:0">
+        <button type="button" data-pari="moins" aria-pressed="false">moins de 20</button>
+        <button type="button" data-pari="milieu" aria-pressed="false">20 à 40</button>
+        <button type="button" data-pari="plus" aria-pressed="false">plus de 40</button>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="plein" id="envoyer" disabled>Envoyer à l'IA</button>
+      <span class="note" id="aide">Fais d'abord ton pari.</span>
+    </div>
+
+    <h3>Sa réponse</h3>
+    <div class="reponse vide" id="reponse" aria-live="polite" aria-busy="false">La réponse de l'IA s'affichera ici.</div>
+    <div class="compteur" id="compteur" hidden aria-live="polite"></div>
+    <div class="verdict" id="verdict" hidden aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="t2">
+    <h2 id="t2"><small>02</small>Ton tableau des 8 essais</h2>
+    <p class="note" style="margin-top:0" id="progres">0 essai sur 8. Essaie toutes les combinaisons de pièces.</p>
+    <div class="tab-wrap">
+      <table>
+        <thead><tr><th scope="col" title="Contexte">Ctx</th><th scope="col" title="Tâche précise">Tâche</th><th scope="col" title="Format">Fmt</th><th scope="col">Mots</th><th scope="col">Inventé ou mal compris</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="bilan" id="bilan" hidden aria-live="polite"></div>
+  </section>
+</main>
+<footer>
+  <p class="note">Réponses réelles de l'IA du club (qwen2.5, 1,5 milliard de paramètres, température 0), enregistrées le 2 décembre 2026. Dans ton Codespace, les réponses peuvent changer un peu.</p>
+</footer>
+<script>
+const TXT = "Samedi, le club a battu l'équipe de Salé 3 à 2. Menés 0-2 à la pause, les joueurs sont revenus grâce à deux buts de la tête sur corner, puis le capitaine a marqué un penalty à la 88e minute. Le gardien a arrêté un tir au but juste avant. Prochain match : samedi prochain à 15 heures, au stade du club.";
+const DATA = {
+ "000": {
+  "prompt": "Résume ça :",
+  "reponse": "Le club a battu l'équipe de Salé 3 à 2. Les joueurs ont été menés 0-2 à la pause, mais ont revendiqué leur avantage grâce à deux buts de la tête sur corner et un penalty de la capitaine à la 88e minute. Le gardien a arrêté un tir au but juste avant la fin du match. Le prochain match est prévu samedi prochain à 15 heures au stade du club.",
+  "mots": 71,
+  "inventions": [
+   "de la capitaine (le texte dit « le capitaine »)"
+  ]
+ },
+ "001": {
+  "prompt": "Résume ça, en une seule phrase de 20 mots maximum.",
+  "reponse": "Le club a battu l'équipe de Salé 3 à 2 grâce à des buts de la tête et d'un penalty, menés 0-2 à la pause.",
+  "mots": 25,
+  "inventions": []
+ },
+ "010": {
+  "prompt": "Résume-le pour le groupe des parents :",
+  "reponse": "Voici un résumé pour les parents :\n\nLe club a battu l'équipe de Salé 3 à 2 ce samedi. Après être menés 0-2 à la pause, les joueurs ont revendiqué leur place grâce à deux buts de tête sur corner et un penalty de la capitaine. Le gardien a également arrêté un tir juste avant la fin du match. Le prochain match est prévu samedi prochain à 15 heures au stade du club.",
+  "mots": 72,
+  "inventions": [
+   "de la capitaine"
+  ]
+ },
+ "011": {
+  "prompt": "Résume-le pour le groupe des parents, en une seule phrase de 20 mots maximum.",
+  "reponse": "Le club a battu l'équipe de Salé 3 à 2 grâce à des buts de la tête et d'un penalty, avec un excellent match de gardien.",
+  "mots": 26,
+  "inventions": [
+   "« un excellent match de gardien » : le texte dit seulement qu'il a arrêté un tir"
+  ]
+ },
+ "100": {
+  "prompt": "Voici le compte rendu d'un match de notre club de foot de jeunes. Résume ça :",
+  "reponse": "Voici le compte rendu résumé du match :\n\nLe club a battu l'équipe de Salé 3 à 2 samedi. Menés 0-2 à la pause, les joueurs ont remonté grâce à deux buts de la tête sur corner à la 60e et 70e minutes. Le capitaine a marqué un penalty à la 88e minute. Le gardien a arrêté un tir au but juste avant la fin. Prochain match : samedi prochain à 15 heures, au stade du club.",
+  "mots": 75,
+  "inventions": [
+   "« à la 60e et 70e minutes » : aucune minute n'est donnée pour ces buts"
+  ]
+ },
+ "101": {
+  "prompt": "Voici le compte rendu d'un match de notre club de foot de jeunes. Résume ça, en une seule phrase de 20 mots maximum.",
+  "reponse": "Le club de jeunes a battu l'équipe de Salé 3 à 2 grâce à des buts de la tête et d'un penalty, en battant 0-2 à la pause.",
+  "mots": 28,
+  "inventions": [
+   "« en battant 0-2 à la pause » : contresens, le club était mené 0-2"
+  ]
+ },
+ "110": {
+  "prompt": "Voici le compte rendu d'un match de notre club de foot de jeunes. Résume-le pour le groupe des parents :",
+  "reponse": "Voici un compte rendu simplifié pour les parents :\n\nLe club de foot a battu l'équipe de Salé 3 à 2 samedi. Les joueurs ont été menés 0-2 à la pause mais ont revendiqué leur place grâce à deux buts de la tête sur corner et un penalty de la capitaine à la 88e minute. Le gardien a arrêté un tir juste avant la fin. Prochain match samedi prochain à 15 heures au stade du club.",
+  "mots": 75,
+  "inventions": [
+   "de la capitaine"
+  ]
+ },
+ "111": {
+  "prompt": "Voici le compte rendu d'un match de notre club de foot de jeunes. Résume-le pour le groupe des parents, en une seule phrase de 20 mots maximum.",
+  "reponse": "Le club a battu l'équipe de Salé 3 à 2 grâce à des buts de la tête et d'un penalty, en terminant la rencontre avec un but en stoppage de jeu.",
+  "mots": 31,
+  "inventions": [
+   "« un but en stoppage de jeu » : inventé, le penalty est à la 88e minute"
+  ]
+ }
+};
+const CLES = ["000","001","010","011","100","101","110","111"];
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const calme = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/* Découpe une invention en « portion citée » + explication */
+function decoupe(inv) {
+  let m = inv.match(/^«\s*(.+?)\s*»\s*:\s*(.+)$/);
+  if (m) return { portion: m[1], expl: m[2] };
+  m = inv.match(/^(.+?)\s*\((.+)\)\s*$/);
+  if (m) return { portion: m[1], expl: m[2] };
+  return { portion: inv.trim(), expl: "" };
+}
+/* Explication reprise d'un autre essai quand la même portion revient sans explication */
+const EXPL = {};
+for (const k of CLES) for (const inv of DATA[k].inventions) { const d = decoupe(inv); if (d.expl && !EXPL[d.portion]) EXPL[d.portion] = d.expl; }
+const inventions = k => DATA[k].inventions.map(inv => { const d = decoupe(inv); return { portion: d.portion, expl: d.expl || EXPL[d.portion] || "" }; });
+
+const etat = { c:0, t:0, f:0, pari:null, essais:{}, enCours:false, timer:null };
+const cle = () => `${etat.c}${etat.t}${etat.f}`;
+
+$("source").textContent = TXT;
+
+/* --- Pièces --- */
+function afficherPieces() {
+  for (const p of ["c","t","f"]) {
+    const b = $("p-" + p), on = !!etat[p];
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.querySelector("span").textContent = on ? "ALLUMÉ" : "ÉTEINT";
+  }
+  const d = DATA[cle()];
+  $("prompt").innerHTML = `<span class="lbl">prompt = </span>${esc(d.prompt)}<span class="suite">\n\n[ + le compte rendu du match ]</span>`;
+}
+function reinitReponse() {
+  clearTimeout(etat.timer); etat.enCours = false;
+  etat.pari = null;
+  document.querySelectorAll("[data-pari]").forEach(b => b.setAttribute("aria-pressed", "false"));
+  $("envoyer").disabled = true; $("aide").textContent = "Fais d'abord ton pari.";
+  const r = $("reponse"); r.className = "reponse vide"; r.textContent = "La réponse de l'IA s'affichera ici."; r.setAttribute("aria-busy", "false");
+  $("compteur").hidden = true; $("verdict").hidden = true;
+  afficherTableau();
+}
+for (const p of ["c","t","f"]) {
+  $("p-" + p).addEventListener("click", () => { etat[p] = etat[p] ? 0 : 1; afficherPieces(); reinitReponse(); });
+}
+
+/* --- Pari --- */
+document.querySelectorAll("[data-pari]").forEach(b => b.addEventListener("click", () => {
+  if (etat.enCours) return;
+  etat.pari = b.dataset.pari;
+  document.querySelectorAll("[data-pari]").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  $("envoyer").disabled = false; $("aide").textContent = "Pari enregistré. Envoie le prompt !";
+}));
+const tranche = n => n < 20 ? "moins" : n <= 40 ? "milieu" : "plus";
+const NOM_TRANCHE = { moins:"moins de 20", milieu:"20 à 40", plus:"plus de 40" };
+
+/* --- Envoi --- */
+$("envoyer").addEventListener("click", () => {
+  if (etat.enCours || !etat.pari) return;
+  const k = cle(), d = DATA[k];
+  etat.enCours = true; $("envoyer").disabled = true; $("aide").textContent = "L'IA écrit…";
+  $("compteur").hidden = true; $("verdict").hidden = true;
+  const r = $("reponse"); r.className = "reponse"; r.textContent = "";
+  const morceaux = d.reponse.split(/(\s+)/); // mots + espaces conservés
+  const fin = () => terminer(k);
+  if (calme.matches) { r.textContent = d.reponse; fin(); return; }
+  r.setAttribute("aria-busy", "true");
+  // ~25 ms par mot, calé sur l'horloge (reste juste même si le navigateur ralentit les minuteries)
+  let i = 0, nMots = 0;
+  const debut = performance.now();
+  const pas = () => {
+    const cible = Math.floor((performance.now() - debut) / 25) + 1;
+    let ajout = "";
+    while (i < morceaux.length && nMots < cible) { ajout += morceaux[i]; if (morceaux[i].trim()) nMots++; i++; }
+    while (i < morceaux.length && !morceaux[i].trim()) { ajout += morceaux[i]; i++; }
+    r.textContent += ajout;
+    if (i < morceaux.length) etat.timer = setTimeout(pas, 25); else fin();
+  };
+  pas();
+});
+
+function surligner(texte, portions) {
+  // repère les portions trouvées telles quelles, sans chevauchement
+  const zones = [];
+  for (const p of portions) {
+    const at = texte.indexOf(p);
+    if (at >= 0 && !zones.some(z => at < z[1] && at + p.length > z[0])) zones.push([at, at + p.length]);
+  }
+  zones.sort((a, b) => a[0] - b[0]);
+  let html = "", pos = 0;
+  for (const [a, b] of zones) { html += esc(texte.slice(pos, a)) + "<mark>" + esc(texte.slice(a, b)) + "</mark>"; pos = b; }
+  return html + esc(texte.slice(pos));
+}
+
+function terminer(k) {
+  const d = DATA[k], invs = inventions(k), r = $("reponse");
+  etat.enCours = false; r.setAttribute("aria-busy", "false");
+  r.innerHTML = surligner(d.reponse, invs.map(x => x.portion));
+  // compteur
+  const c = $("compteur"), trop = etat.f && d.mots > 20;
+  c.className = "compteur" + (trop ? " trop" : "");
+  const bon = tranche(d.mots) === etat.pari;
+  c.innerHTML = `<span class="n">${d.mots}</span><span>mots</span>`
+    + (trop ? `<span class="alerte">Elle devait en écrire 20 au plus.</span>` : "")
+    + `<span>Ton pari : ${NOM_TRANCHE[etat.pari]} → ${bon ? '<span class="lue">gagné !</span>' : '<span class="inv">perdu</span>'}</span>`;
+  c.hidden = false;
+  // inventions
+  const v = $("verdict");
+  if (invs.length) {
+    v.innerHTML = `<span class="inv">Ce qu'elle a inventé ou mal compris</span> (compare avec le compte rendu) :<ul>`
+      + invs.map(x => `<li><b>${esc(x.portion)}</b>${x.expl ? " : " + esc(x.expl) : ""}${d.reponse.includes(x.portion) ? "" : ' <span class="note">(pas cité tel quel dans la réponse)</span>'}</li>`).join("")
+      + `</ul>`;
+  } else {
+    v.innerHTML = `<span class="lue">Rien d'inventé cette fois.</span> Mais tu ne pouvais le savoir qu'en relisant le compte rendu.`;
+  }
+  v.hidden = false;
+  etat.essais[k] = true;
+  $("aide").textContent = "Change une pièce pour un nouvel essai.";
+  afficherTableau();
+}
+
+/* --- Tableau --- */
+function afficherTableau() {
+  const courant = cle();
+  $("tbody").innerHTML = CLES.map(k => {
+    const [c, t, f] = k.split("").map(Number), fait = etat.essais[k], d = DATA[k];
+    const marque = (on, nom) => `<td class="c ${on ? "on" : "off"}"><span aria-hidden="true">${on ? "✓" : "–"}</span><span class="sr" style="position:absolute;left:-9999px">${nom} ${on ? "oui" : "non"}</span></td>`;
+    const invTxt = !fait ? "pas encore essayé" : (d.inventions.length ? inventions(k).map(x => esc(x.portion)).join(" ; ") : "rien");
+    return `<tr class="${fait ? "" : "pas-encore"}${k === courant ? " courant" : ""}">${marque(c, "contexte")}${marque(t, "tâche")}${marque(f, "format")}`
+      + `<td class="m${fait && f && d.mots > 20 ? " trop" : ""}">${fait ? d.mots : "?"}</td><td>${fait && d.inventions.length ? '<span class="inv">' + invTxt + "</span>" : invTxt}</td></tr>`;
+  }).join("");
+  const n = Object.keys(etat.essais).length;
+  $("progres").textContent = n === 8 ? "Les 8 essais sont faits !" : `${n} essai${n > 1 ? "s" : ""} sur 8. Essaie toutes les combinaisons de pièces.`;
+  if (n === 8 && $("bilan").hidden) {
+    const sans = CLES.filter(k => k[2] === "0").map(k => DATA[k].mots), avec = CLES.filter(k => k[2] === "1").map(k => DATA[k].mots);
+    const nInv = CLES.filter(k => DATA[k].inventions.length).length;
+    $("bilan").innerHTML = `<b>Conclusion.</b> Le format change le plus la réponse : de ${Math.min(...sans)} à ${Math.max(...sans)} mots sans lui, de ${Math.min(...avec)} à ${Math.max(...avec)} avec lui. `
+      + `Mais elle n'a jamais respecté « 20 mots maximum ». Le contexte et la tâche changent peu ici. `
+      + `Et dans ${nInv} essais sur 8, l'IA a inventé ou mal compris quelque chose : un bon prompt guide l'IA, il ne la rend pas fiable. <b>Tu relis toujours.</b>`;
+    $("bilan").hidden = false;
+  }
+}
+
+afficherPieces();
+afficherTableau();
+</script>
+</body>
+</html>

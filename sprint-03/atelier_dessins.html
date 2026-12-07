@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'atelier des dessins · AI Sprinters 3.4</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ok:#15803D; --ko:#B91C1C; --line:#D8CFBA; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--cream); color:var(--ink); font:15px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  header { background:var(--navy); color:#fff; padding:14px 20px; border-bottom:3px solid var(--gold); }
+  header .k { font:600 12px ui-monospace, Consolas, monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:2px 0 0; font-size:22px; }
+  main { display:grid; grid-template-columns: minmax(280px, 340px) 1fr; gap:18px; padding:18px 20px; max-width:1200px; margin:auto; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  h2 { margin:0 0 10px; font-size:16px; color:var(--navy); }
+  h2 small { font:600 11px ui-monospace, Consolas, monospace; color:var(--gold); margin-right:6px; }
+  .grille { display:grid; grid-template-columns:repeat(5, 48px); gap:4px; margin:6px 0 12px; user-select:none; }
+  .grille div { width:48px; height:48px; border:1px solid #9AA3B2; border-radius:4px; background:#fff; cursor:pointer; }
+  .grille div.on { background:var(--navy); border-color:var(--navy); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  button { font:600 14px system-ui, sans-serif; border:1px solid var(--navy); background:#fff; color:var(--navy); border-radius:6px; padding:7px 12px; cursor:pointer; }
+  button.plein { background:var(--navy); color:#fff; }
+  button.choisi { background:var(--gold); border-color:var(--gold); color:var(--navy); }
+  textarea, input[type=text] { width:100%; font:13px ui-monospace, Consolas, monospace; border:1px solid var(--line); border-radius:6px; padding:8px; }
+  textarea { min-height:110px; }
+  .note { color:var(--muted); font-size:13px; margin:4px 0; }
+  .compte { font:600 13px ui-monospace, Consolas, monospace; color:var(--navy); }
+  .mini { display:inline-grid; grid-template-columns:repeat(5, 7px); gap:1px; padding:3px; border:1px solid var(--line); border-radius:3px; background:#fff; vertical-align:middle; }
+  .mini i { width:7px; height:7px; background:#EEE; }
+  .mini i.on { background:var(--navy); }
+  .famille { margin:6px 0; }
+  .famille b { display:inline-block; width:56px; }
+  .res { display:flex; align-items:center; gap:10px; padding:6px 0; border-top:1px solid #EEE; flex-wrap:wrap; }
+  .res .v { font-weight:700; }
+  .ok { color:var(--ok); } .ko { color:var(--ko); }
+  .verdict { border-left:4px solid var(--gold); background:#FBF7EC; padding:10px 12px; border-radius:6px; margin-top:8px; }
+  .score { font:700 28px ui-monospace, Consolas, monospace; color:var(--navy); }
+</style>
+</head>
+<body>
+<header>
+  <div class="k">// AI SPRINTERS · SÉANCE 3.4 · L'ATELIER DES DESSINS</div>
+  <h1>Dessine, entraîne, piège l'IA du groupe</h1>
+</header>
+<main>
+  <div>
+    <section>
+      <h2><small>01</small>Ton dessin</h2>
+      <div class="grille" id="grille"></div>
+      <div class="row">
+        <button data-f="rond">rond</button><button data-f="croix">croix</button><button data-f="trait">trait</button>
+        <button id="effacer">Effacer</button>
+      </div>
+      <div class="row"><button class="plein" id="copier">Copier mon dessin</button></div>
+      <input type="text" id="code" readonly aria-label="Code de ton dessin">
+      <p class="note">Colle ce code dans le chat. Choisis d'abord la famille : rond, croix ou trait.</p>
+      <div class="row"><button id="tester1">Tester ce dessin</button></div>
+      <div id="res1"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2><small>02</small>Les exemples du groupe <span class="compte" id="nb"></span></h2>
+      <p class="note">Formateur : colle ici les messages du chat (une ligne par dessin, le pseudo devant ne gêne pas).</p>
+      <textarea id="colle" placeholder="Byte42 : rond .###.#...##...##...#.###."></textarea>
+      <div class="row">
+        <button class="plein" id="ajouter">Ajouter aux exemples</button>
+        <button id="tester">Tester ces dessins</button>
+        <button id="sprint">Charger les 30 dessins du sprint</button>
+        <button id="vider">Tout vider</button>
+      </div>
+      <div id="familles"></div>
+    </section>
+    <section style="margin-top:18px">
+      <h2><small>03</small>Le test : l'IA répond, et montre pourquoi</h2>
+      <p class="note">L'IA est le plus proche voisin, comme ta v1 de la 3.1 : elle répond la famille de l'exemple qui ressemble le plus (le moins de cases différentes).</p>
+      <div id="score"></div>
+      <div id="resultats"></div>
+    </section>
+  </div>
+</main>
+<script>
+const FAM = ["rond", "croix", "trait"];
+const SPRINT = "rond:.###.#...##...##...#.###. rond:######...###..##...###### rond:....#.###..#.#.####...... rond:.###.#...##...##...#.###. rond:##.###...##...##...###### rond:......###..#.#..###.##... rond:.###.#...##...##...#.###. rond:.#####...##...##...###### rond:.#....###..#.#..##....... rond:.###.#...##...##...#.###. croix:#...#.#.#...#...#.#.#...# croix:..#.#..#..#####..#....#.. croix:......#.#...#..##.#.#.... croix:#...#.#.#...#...#.#.#...# croix:..#....#.######..#....#.. croix:....#.#.#...#...#.#....#. croix:#...#.#.#...#...#.#.#...# croix:.##....#..#####..#....#.. croix:....#.###...#...#.#...... croix:#...#.#.#...#...#.#.#...# trait:..#....#....#....#....#.. trait:.#....#....#.........#... trait:...#....#....#....#.#.##. trait:..........#####.......... trait:.....#####...........#... trait:..#.#..#....#....#...##.. trait:.#....#....#....#....#... trait:...#....#.#..#....#....#. trait:..........#####.......... trait:.....#####...............";
+let cases = Array(25).fill(0), famille = null, exemples = [];
+const $ = id => document.getElementById(id);
+
+function mini(c) { return '<span class="mini">' + [...c].map(x => '<i class="' + (x === "#" ? "on" : "") + '"></i>').join("") + "</span>"; }
+function code() { return cases.map(v => v ? "#" : ".").join(""); }
+function distance(a, b) { let d = 0; for (let i = 0; i < 25; i++) if (a[i] !== b[i]) d++; return d; }
+function lire(texte) {
+  const out = [];
+  for (const ligne of texte.split(/\n/)) {
+    const m = ligne.match(/(rond|croix|trait)?\s*[:\s]\s*([.#]{25})/i) || ligne.match(/()([.#]{25})/);
+    if (m) out.push({ f: (m[1] || "").toLowerCase() || null, c: m[2] });
+  }
+  return out;
+}
+function predire(c) {
+  let best = null;
+  for (const e of exemples) { const d = distance(c, e.c); if (!best || d < best.d) best = { d, e }; }
+  return best;
+}
+function dessinerGrille() {
+  const g = $("grille"); g.innerHTML = "";
+  cases.forEach((v, i) => { const d = document.createElement("div"); if (v) d.className = "on";
+    d.onclick = () => { cases[i] = 1 - cases[i]; dessinerGrille(); }; g.appendChild(d); });
+  $("code").value = (famille ? famille + " " : "? ") + code();
+  document.querySelectorAll("[data-f]").forEach(b => b.classList.toggle("choisi", b.dataset.f === famille));
+}
+function afficherExemples() {
+  $("nb").textContent = "· " + exemples.length + " exemple" + (exemples.length > 1 ? "s" : "");
+  $("familles").innerHTML = FAM.map(f => { const l = exemples.filter(e => e.f === f);
+    return '<div class="famille"><b>' + f + "</b> " + l.length + " · " + l.slice(0, 40).map(e => mini(e.c)).join(" ") + "</div>"; }).join("");
+}
+function ligneResultat(t) {
+  const p = predire(t.c);
+  if (!p) return { html: '<div class="res">Pas encore d\'exemples : ajoute-en d\'abord.</div>', juste: null };
+  const juste = t.f ? p.e.f === t.f : null;
+  const etat = juste === null ? "" : juste ? '<span class="ok">✓ juste</span>' : '<span class="ko">✗ raté (c\'était : ' + t.f + ")</span>";
+  return { juste, html: '<div class="res">' + mini(t.c) + ' → <span class="v">' + p.e.f + "</span> " + etat +
+    '<span class="note">le plus proche : ' + mini(p.e.c) + " " + p.e.f + ", " + p.d + " case" + (p.d > 1 ? "s" : "") + " différente" + (p.d > 1 ? "s" : "") + "</span></div>" };
+}
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { famille = b.dataset.f; dessinerGrille(); });
+$("effacer").onclick = () => { cases = Array(25).fill(0); dessinerGrille(); $("res1").innerHTML = ""; };
+$("copier").onclick = async () => {
+  if (!famille) { $("code").value = "Choisis d'abord : rond, croix ou trait"; return; }
+  dessinerGrille(); $("code").select();
+  try { await navigator.clipboard.writeText($("code").value); } catch (e) { document.execCommand && document.execCommand("copy"); }
+  $("copier").textContent = "Copié : colle-le dans le chat"; setTimeout(() => $("copier").textContent = "Copier mon dessin", 1800);
+};
+$("tester1").onclick = () => { $("res1").innerHTML = ligneResultat({ f: famille, c: code() }).html; };
+$("ajouter").onclick = () => { const l = lire($("colle").value).filter(t => t.f); exemples.push(...l); $("colle").value = ""; afficherExemples(); };
+$("sprint").onclick = () => { exemples.push(...SPRINT.split(" ").map(s => { const [f, c] = s.split(":"); return { f, c }; })); afficherExemples(); };
+$("vider").onclick = () => { exemples = []; afficherExemples(); $("resultats").innerHTML = ""; $("score").innerHTML = ""; };
+$("tester").onclick = () => {
+  const l = lire($("colle").value); const lignes = l.map(ligneResultat);
+  const notes = lignes.filter(r => r.juste !== null), bons = notes.filter(r => r.juste).length;
+  $("score").innerHTML = notes.length ? '<div class="verdict"><span class="score">' + bons + " / " + notes.length + '</span> dessins reconnus. Pour chaque raté, regarde l\'exemple le plus proche : quel dessin manquait au groupe ?</div>' : "";
+  $("resultats").innerHTML = lignes.map(r => r.html).join("");
+};
+dessinerGrille(); afficherExemples();
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>k-means, tour par tour · AI Sprinters 3.4</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 3.4 · ANIMATION</div><h1>k-means, tour par tour</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", BLEU="#4FB3D9", ROSE="#E07A9B";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+// apparition SMIL : caché puis visible à t secondes (à placer juste avant le ">" de la balise ouvrante)
+const VIS = t => `opacity="0"><set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/`;
+const CODE = (x,y,w,lignes,s=14) => { const lh=s*1.7; let h=`<rect x="${x}" y="${y}" width="${w}" height="${lignes.length*lh+22}" rx="10" fill="#0B1426" stroke="#33415E" stroke-width="1.5"/>`;
+  lignes.forEach((l,k)=>{ h+=T(x+14,y+11+s+k*lh,l,{a:'start',s,m:1,w:500,c:l.startsWith('#')?MUTED:'#E6EDF7'}); }); return h; };
+
+// ---- exemple : 17 points (3 nuages de 5 + 2 points entre les nuages), coordonnées dans le cadre ----
+const P = [[90,80],[140,60],[125,120],[70,130],[165,105],
+           [180,300],[230,330],[205,255],[265,290],[150,335],
+           [440,110],[485,160],[410,170],[505,90],[465,215],
+           [290,175],[355,235]];
+const AMBI = [15,16];
+const COL = [BLEU, GOLD, ROSE], GRIS = "#8EA0BF";
+// vrai k-means (k = 3), calculé ici même : affecter -> déplacer -> ... jusqu'à 0 changement
+function kmeans(depart){
+  let C = depart.map(i=>P[i].slice()), lab = null; const tours = [];
+  for(let r=0;r<20;r++){
+    const nl = P.map(p=>{ const d=C.map(c=>Math.hypot(p[0]-c[0],p[1]-c[1])); return d.indexOf(Math.min(...d)); });
+    const change = lab ? nl.filter((g,i)=>g!==lab[i]).length : P.length;
+    const fini = lab!==null && change===0;
+    const N = fini ? C : C.map((c,k)=>{ const m=P.filter((_,i)=>nl[i]===k); return m.length ? [m.reduce((s,p)=>s+p[0],0)/m.length, m.reduce((s,p)=>s+p[1],0)/m.length] : c; });
+    tours.push({ avant:lab, apres:nl, C:C, N:N, change, fini });
+    lab = nl; C = N; if(fini) break;
+  }
+  return tours;
+}
+const TOURS = kmeans([9,5,3]);        // départ : 3 points de l'exemple
+const AUTRE = kmeans([0,1,15]);       // un autre départ, pour comparer
+const FINAL = TOURS[TOURS.length-1];
+
+const CADRE = () => `<rect x="20" y="20" width="540" height="360" rx="12" fill="#0E1A30" stroke="#23314F" stroke-width="1.5"/>`+T(545,370,"exemple",{a:'end',s:14,c:MUTED});
+const CENTRE = (x,y,c) => `<rect x="-13" y="-13" width="26" height="26" fill="${c}" stroke="#fff" stroke-width="3" transform="translate(${x} ${y}) rotate(45)"/>`;
+const POINTS = (lab) => P.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${lab?COL[lab[i]]:GRIS}" stroke="${NAVY}" stroke-width="2"/>`).join("");
+const TOUR = (t,c) => T(600,58,t,{a:'start',s:30,w:800,c:c||GOLD});
+const CODEK = (actif) => { // actif : 0 = affecter, 1 = déplacer ; surlignage animé
+  let h = CODE(585,95,355,["# 1. affecter","groupe = distances.index(min(distances))","# 2. déplacer","centres[k] = moyenne(membres)"],13);
+  const lh=13*1.7, y1=95+11+lh*1-15, y3=95+11+lh*3-15;
+  h += `<rect x="590" y="${y1}" width="345" height="21" rx="4" fill="${GOLD}" fill-opacity=".22" opacity="0"><set attributeName="opacity" to="1" begin="0.4s" fill="freeze"/><set attributeName="opacity" to="0" begin="${actif[0]}s" fill="freeze"/></rect>`;
+  if(actif[1]!==null) h += `<rect x="590" y="${y3}" width="345" height="21" rx="4" fill="${GOLD}" fill-opacity=".22" ${VIS(actif[1])}></rect>`;
+  return h; };
+
+function sceneTour(r){
+  const t = TOURS[r], fin = t.fini; let h = CADRE(), lignes = "", pts = "", cen = "";
+  P.forEach((p,i)=>{ const g=t.apres[i], tt=(0.6+i*0.18).toFixed(2), c=t.C[g];
+    lignes += `<line x1="${p[0]}" y1="${p[1]}" x2="${c[0].toFixed(1)}" y2="${c[1].toFixed(1)}" stroke="${COL[g]}" stroke-width="2" opacity="0"><set attributeName="opacity" to=".75" begin="${tt}s" fill="freeze"/>${fin?'':'<set attributeName="opacity" to="0" begin="5s" fill="freeze"/>'}</line>`;
+    pts += `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${t.avant?COL[t.avant[i]]:GRIS}" stroke="${NAVY}" stroke-width="2"><set attributeName="fill" to="${COL[g]}" begin="${tt}s" fill="freeze"/></circle>`;
+    if(t.avant && t.avant[i]!==g) pts += `<circle cx="${p[0]}" cy="${p[1]}" r="17" fill="none" stroke="#fff" stroke-width="3" opacity="0"><animate attributeName="opacity" values="0;1;0;1;0" dur="1.6s" begin="${tt}s" fill="freeze"/></circle>`;
+  });
+  t.C.forEach((c,k)=>{ const n=t.N[k];
+    if(!fin) cen += `<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="15" fill="none" stroke="${COL[k]}" stroke-width="2" stroke-dasharray="4 4" ${VIS(5.2)}></circle>`;
+    cen += `<g transform="translate(${c[0].toFixed(1)} ${c[1].toFixed(1)})" opacity="0"><set attributeName="opacity" to="1" begin="0.05s" fill="freeze"/>`+
+      (fin?'':`<animateTransform attributeName="transform" type="translate" from="${c[0].toFixed(1)} ${c[1].toFixed(1)}" to="${n[0].toFixed(1)} ${n[1].toFixed(1)}" begin="5.4s" dur="1.6s" fill="freeze"/>`)+
+      `<rect x="-13" y="-13" width="26" height="26" fill="${COL[k]}" stroke="#fff" stroke-width="3" transform="rotate(45)"/></g>`; });
+  h += lignes + pts + cen;
+  h += TOUR("TOUR "+(r+1)) + CODEK(fin ? [99,null] : [5,5]);
+  h += `<g ${VIS(4)}>${T(600,268,"points qui changent de groupe :",{a:'start',s:16,c:MUTED})}${T(600,312,t.change+(r===0?" (premier tour)":""),{a:'start',s:fin?40:(r===0?26:34),w:800,c:fin?GOLD:'#fff'})}</g>`;
+  if(fin) h += `<g ${VIS(5.2)}>${T(600,362,"0 changement : c'est fini !",{a:'start',s:20,w:700,c:GOLD})}</g>`;
+  else h += `<g ${VIS(5.4)}>${T(600,362,"les centres glissent à la moyenne",{a:'start',s:17,c:'#fff'})}</g>`;
+  return h;
+}
+const pl = n => n>1 ? `<b>${n} points</b> changent` : `<b>${n} point</b> change`;
+
+const SCENES = [
+ { d:8, sous:"Exemple : <b>17 points</b>, sans aucune étiquette. On demande à k-means d'en faire <b>k = 3 groupes</b>.", draw:()=>{
+   let h=CADRE(); P.forEach((p,i)=>{ h+=`<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="${GRIS}" stroke="${NAVY}" stroke-width="2" ${VIS((0.3+i*0.15).toFixed(2))}></circle>`; });
+   AMBI.forEach(i=>{ h+=`<circle cx="${P[i][0]}" cy="${P[i][1]}" r="18" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 4" ${VIS(3.6)}></circle>`; });
+   h+=`<g ${VIS(3.9)}>${T(322,140,"entre deux nuages ?",{s:15,c:'#fff'})}</g>`;
+   h+=`<g class="fade" style="animation-delay:1s">${T(600,120,"17 points",{a:'start',s:30,w:800,c:GOLD})}${T(600,160,"aucune étiquette",{a:'start',s:20})}${T(600,240,"k = 3",{a:'start',s:40,w:800,m:1,c:GOLD})}${T(600,275,"groupes demandés",{a:'start',s:18,c:MUTED})}</g>`;
+   return h; } },
+ { d:7, sous:"Départ : on pose <b>3 centres</b>, ici sur 3 points de l'exemple pris au hasard.", draw:()=>{
+   let h=CADRE()+POINTS(null);
+   TOURS[0].C.forEach((c,k)=>{ h+=`<g ${VIS(0.8+k*0.6)}>${CENTRE(c[0],c[1],COL[k])}${T(c[0]+24,c[1]+6,"centre "+(k+1),{a:'start',s:15,c:COL[k]})}</g>`; });
+   h+=TOUR("TOUR 0")+`<g class="fade" style="animation-delay:.5s">${T(600,110,"3 centres de départ",{a:'start',s:20})}${T(600,145,"les losanges",{a:'start',s:16,c:MUTED})}</g>`;
+   h+=`<g ${VIS(3)}>${CODE(585,200,355,["k = 3","centres = 3 points au hasard"],14)}</g>`;
+   return h; } },
+ ...TOURS.map((t,r)=>({ d:t.fini?8:10,
+   sous: r===0 ? "Tour 1 · Chaque point prend la couleur de son <b>centre le plus proche</b>. Puis chaque centre glisse à la <b>moyenne</b> de son groupe."
+       : t.fini ? `Tour ${r+1} · <b>Aucun point ne change</b> de groupe : les centres ne bougent plus, <b>k-means s'arrête</b>.`
+       : `Tour ${r+1} · On recommence : ${pl(t.change)} de groupe, puis les centres <b>bougent encore</b>.`,
+   draw:()=>sceneTour(r) })),
+ { d:10, sous:"Aucune <b>étiquette</b> n'a servi : k-means trouve <b>SES groupes</b>, pas forcément les nôtres. Un autre départ peut en donner d'autres.", draw:()=>{
+   let h=CADRE()+POINTS(FINAL.apres); FINAL.C.forEach((c,k)=>{ h+=CENTRE(c[0],c[1],COL[k]); });
+   const nom=["groupe 1 = ?","groupe 2 = ?","groupe 3 = ?"];
+   FINAL.C.forEach((c,k)=>{ h+=`<g ${VIS(0.8+k*0.5)}>${T(c[0],c[1]-26,nom[k],{s:16,w:700,c:COL[k]})}</g>`; });
+   h+=`<g class="fade" style="animation-delay:2.4s">${T(600,48,"rond ? croix ? trait ?",{a:'start',s:19,c:GOLD})}${T(600,74,"k-means ne connaît aucun nom.",{a:'start',s:15,c:'#fff'})}</g>`;
+   const A=AUTRE[AUTRE.length-1], s=0.5, ox=590, oy=120;
+   let m=`<rect x="${ox}" y="${oy}" width="${540*s}" height="${360*s}" rx="8" fill="#0E1A30" stroke="#23314F"/>`;
+   P.forEach((p,i)=>{ m+=`<circle cx="${ox+(p[0]-20)*s}" cy="${oy+(p[1]-20)*s}" r="5" fill="${COL[A.apres[i]]}" stroke="${NAVY}"/>`; });
+   A.C.forEach((c,k)=>{ m+=`<rect x="-7" y="-7" width="14" height="14" fill="${COL[k]}" stroke="#fff" stroke-width="2" transform="translate(${(ox+(c[0]-20)*s).toFixed(1)} ${(oy+(c[1]-20)*s).toFixed(1)}) rotate(45)"/>`; });
+   h+=`<g ${VIS(5)}>${m}${T(ox+135,oy+212,"autre départ, autres groupes",{s:15,c:'#fff'})}${T(ox+135,oy+234,"(même exemple)",{s:14,c:MUTED})}</g>`;
+   return h; } },
+ { d:10, sous:"Sur les <b>30 dessins</b> du cours : <b>24 / 30</b> dans leur famille ; le « meilleur » regroupement, <b>18 / 30</b>. Il regroupe selon <b>où est l'encre</b>.", draw:()=>{
+   let h="";
+   [["un essai de k-means",24,0.5],["son « meilleur » regroupement (inertie la plus basse)",18,2.6]].forEach(([lab,n,t0],r)=>{ const y=50+r*95;
+     h+=`<g class="fade" style="animation-delay:${t0-0.3}s">${T(40,y,lab,{a:'start',s:17})}</g>`;
+     for(let k=0;k<30;k++) h+=`<rect x="${40+k*17}" y="${y+12}" width="14" height="30" rx="3" fill="${k<n?GOLD:'#33415E'}" ${VIS((t0+k*0.04).toFixed(2))}></rect>`;
+     h+=`<g ${VIS(t0+1.3)}>${T(570,y+36,n+" / 30",{a:'start',s:26,w:800,c:r?KO:GOLD})}</g>`; });
+   h+=`<g ${VIS(3.6)}>${CODE(700,108,230,["&gt;&gt;&gt; km.inertia_","81.71"],15)}</g>`;
+   const G=(x,y,p)=>{ let g=`<rect x="${x-2}" y="${y-2}" width="74" height="74" rx="3" fill="${CREAM}"/>`; p.forEach((l,j)=>[...l].forEach((ch,i)=>{ g+=`<rect x="${x+i*14}" y="${y+j*14}" width="13" height="13" fill="${ch==='#'?NAVY:'#E6DDC6'}"/>`; })); return g; };
+   const R1=["###..","#.#..","###..",".....","....."], X1=["#.#..",".#...","#.#..",".....","....."], R2=[".....",".....","..###","..#.#","..###"];
+   h+=`<g ${VIS(5.2)}>${G(60,250,R1)}${T(95,345,"rond",{s:15})}${G(160,250,X1)}${T(195,345,"croix",{s:15})}`+
+      `<rect x="50" y="240" width="190" height="94" rx="10" fill="none" stroke="${GOLD}" stroke-width="2" stroke-dasharray="6 5"/>${T(145,372,"même groupe : encre en haut à gauche",{s:14,c:GOLD})}</g>`;
+   h+=`<g ${VIS(6.4)}>${G(330,250,R2)}${T(365,345,"rond",{s:15})}${T(365,372,"autre groupe",{s:14,c:KO})}</g>`;
+   h+=`<g ${VIS(7.2)}>${T(470,270,"k-means compare les cases noircies,",{a:'start',s:17})}${T(470,298,"pas les formes.",{a:'start',s:17,w:800,c:GOLD})}${T(470,330,"dessins d'exemple",{a:'start',s:14,c:MUTED})}</g>`;
+   return h; } },
+ { d:9, sous:"À retenir : k-means <b>affecte</b>, <b>déplace</b>, <b>recommence</b>… jusqu'à 0 changement, et trouve <b>ses</b> groupes, sans étiquettes.", draw:()=>{
+   const L=[["Placer","k centres"],["Affecter","au centre le plus proche"],["Déplacer","à la moyenne"],["Répéter","jusqu'à 0 changement"]]; let h="";
+   L.forEach(([a,b],i)=>{ const x=40+i*230; h+=`<g class="fade" style="animation-delay:${0.4*i}s"><rect x="${x}" y="110" width="210" height="120" rx="12" fill="${i===3?GOLD:'#23314F'}"/>${T(x+105,160,a,{s:24,w:800,c:i===3?NAVY:GOLD})}${T(x+105,195,b,{s:16,c:i===3?NAVY:'#fff'})}</g>`; });
+   h+=`<g class="fade" style="animation-delay:2s">${T(480,290,"Sans étiquettes : ses groupes, pas forcément les nôtres.",{s:19,c:'#fff'})}</g>`;
+   return h; } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

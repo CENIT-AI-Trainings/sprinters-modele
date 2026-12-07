@@ -1,0 +1,15 @@
+langue,question,fiche,reponse,juste
+français,Combien de joueurs dans une équipe sur le terrain ?,equipe.txt,"Il y a 11 joueurs sur le terrain, dont un gardien.",oui
+français,Combien de temps dure un match ?,duree_match.txt,Un match de football dure 90 minutes.,oui
+français,À quelle distance se tire le penalty ?,penalty.txt,Le penalty se tire à 11 mètres du but.,oui
+français,Que se passe-t-il après deux cartons jaunes ?,cartons.txt,"Après deux cartons jaunes, le joueur reçoit un carton rouge et quitte le terrain.",oui
+français,Quels jours a lieu l'entraînement ?,entrainement.txt,L'entraînement se déroule le mercredi et le samedi.,oui
+français,Combien de temps dure l'échauffement ?,echauffement.txt,L'échauffement dure 15 minutes.,oui
+darija,Ch7al mn la3ib kayn f l'équipe f terrain ?,equipe.txt,"Il y a 10 joueurs sur le terrain, dont un gardien.",non
+darija,Ch7al kaydoum match dial foot ?,aucune,"Je suis désolé, mais je n'ai pas accès à des données spécifiques sur les matchs de foot de votre club.",non
+darija,"Fin kaytle3 penalty, ch7al mn metre ?",penalty.txt,Le penalty se tire à 11 mètres du but.,oui
+anglais,How many players are on the field in one team?,aucune,"In one team, there are 11 players on the field.",oui
+anglais,How long does a football match last?,duree_match.txt,"A football match lasts 90 minutes, divided into two 45-minute halves.",oui
+anglais,How far from the goal is a penalty taken?,aucune,"A penalty is taken from the penalty spot, which is 11 yards from the goal.",non
+arabe,كم عدد اللاعبين في الفريق داخل الملعب؟,aucune,أنا لا أستطيع معرفة عدد اللاعبين في الملعب لأنني لا أستطيع التحكم في الملعب.,non
+arabe,كم مدة مباراة كرة القدم؟,aucune,مدة مباراة كرة القدم عادة ما تبلغ حوالي 90 دقيقة.,oui

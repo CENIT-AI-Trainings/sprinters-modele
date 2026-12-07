@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'arbre pose ses questions · AI Sprinters 3.2</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 3.2 · ANIMATION</div><h1>L'arbre pose ses questions</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK="#4FB477";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+// cadre de code sombre, police à chasse fixe ; o.r = apparition ligne par ligne
+const CODE = (x,y,w,lines,o={}) => { const s=o.s||16, lh=o.lh||Math.round(s*1.6), hh=lines.length*lh+24;
+  let h=`<g class="fade" style="animation-delay:${o.d||0}s"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="10" fill="#0B1426" stroke="#3B4D73" stroke-width="2"/>`;
+  lines.forEach((l,k)=>{ const yy=y+12+s+k*lh+(lh-s)/2-2;
+    h+=`<text x="${x+18}" y="${yy}" font-size="${s}" fill="${o.c||CREAM}" font-family="ui-monospace,Consolas,monospace" xml:space="preserve" style="white-space:pre"${o.r!=null?' opacity="0"':''}>${l}${o.r!=null?`<set attributeName="opacity" to="1" begin="${o.r+k*0.5}s" fill="freeze"/>`:''}</text>`; });
+  return h+"</g>"; };
+const G = t => `<tspan fill="${GOLD}">${t}</tspan>`;
+const VIS = (b,inner) => `<g opacity="0"><set attributeName="opacity" to="1" begin="${b}s" fill="freeze"/>${inner}</g>`;
+
+// nom, poids (g), sucre (g), étiquette
+const ALI = [["pomme",180,10,"fruit"],["banane",120,12,"fruit"],["fraise",15,5,"fruit"],["carotte",70,5,"légume"],["poireau",250,3,"légume"],["chou",1000,3,"légume"]];
+const coul = e => e==="fruit"?GOLD:OK;
+const W=88;
+const fc = (x,y,a) => `<rect x="${x}" y="${y}" width="${W}" height="34" rx="8" fill="${coul(a[3])}"/>${T(x+W/2,y+23,a[0],{c:NAVY,s:16,w:700})}`;
+// positions : rangée de départ, après la question 1, après la question 2
+const P0 = ALI.map((a,k)=>[191+98*k,100]);
+const P1 = [[110,215],[208,215],[492,215],[588,215],[684,215],[780,215]];
+const P2 = [[110,215],[208,215],[520,310],[660,310],[756,310],[852,310]];
+const bouge = (a,from,to,b) => `<g opacity="0"><set attributeName="opacity" to="1" begin="0.1s" fill="freeze"/><animateTransform attributeName="transform" type="translate" from="0 0" to="${to[0]-from[0]} ${to[1]-from[1]}" begin="${b}s" dur="1.2s" fill="freeze"/>${fc(from[0],from[1],a)}</g>`;
+const Q = (x,y,w,t,c) => `<rect x="${x}" y="${y}" width="${w}" height="46" rx="23" fill="#23314F" stroke="${c||GOLD}" stroke-width="2.5"/>${T(x+w/2,y+30,t,{s:19,w:700})}`;
+const Q1 = () => Q(330,30,300,"Plus de 7 g de sucre ?");
+const Q2 = () => Q(540,140,280,"Moins de 50 g ?");
+const trait = (x1,y1,x2,y2,lab,c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c||MUTED}" stroke-width="3"/>`+T((x1+x2)/2+(x2<x1?-18:18),(y1+y2)/2,lab,{s:16,c:c||MUTED,a:x2<x1?'end':'start'});
+const verdict = (x,y,w,t) => `<rect x="${x}" y="${y}" width="${w}" height="34" rx="17" fill="none" stroke="${coul(t)}" stroke-width="2.5"/>${T(x+w/2,y+23,"« "+t+" »",{s:17,c:coul(t),w:800})}`;
+const B1 = () => trait(420,76,203,211,"oui")+trait(540,76,680,211,"non");
+const B2 = () => trait(420,76,203,211,"oui")+trait(540,76,680,140,"non")+trait(620,186,564,306,"oui")+trait(740,186,804,306,"non");
+const arbre = () => Q1()+B2()+Q2()+ALI.map((a,k)=>fc(P2[k][0],P2[k][1],a)).join("")+verdict(148,262,110,"fruit")+verdict(509,352,110,"fruit")+verdict(739,352,130,"légume");
+
+const SCENES = [
+ { d:8, sous:"Les <b>6 mêmes aliments</b>, avec leur poids et leur sucre. Cette fois, l'IA va <b>poser des questions</b>.", draw:()=>{
+   let h=T(480,80,"6 exemples étiquetés",{c:MUTED,s:18});
+   ALI.forEach((a,k)=>{ const x=30+152*k; h+=`<g class="fade" style="animation-delay:${0.3*k}s"><rect x="${x}" y="120" width="140" height="110" rx="12" fill="#1C2C4C" stroke="${coul(a[3])}" stroke-width="2"/>${T(x+70,155,a[0],{s:20,w:800,c:coul(a[3])})}${T(x+70,185,a[1]+" g · "+a[2]+" g",{s:16})}${T(x+70,212,a[3],{s:15,c:MUTED})}</g>`; });
+   return h+VIS(2.5,T(480,300,"poids · sucre",{c:MUTED,s:16})); } },
+ { d:7, sous:"Première question : <b>plus de 7 g de sucre ?</b>", draw:()=>{
+   let h=`<g class="fade">${Q1()}</g>`; ALI.forEach((a,k)=>h+=`<g class="fade" style="animation-delay:${0.6+0.15*k}s">${fc(P0[k][0],P0[k][1],a)}${T(P0[k][0]+W/2,P0[k][1]+56,a[2]+" g",{c:MUTED,s:15,m:1})}</g>`);
+   return h; } },
+ { d:9, sous:"<b>Oui</b> : pomme et banane, que des fruits. La branche est <b>pure</b> : « <b>fruit</b> ».", draw:()=>{
+   let h=Q1()+VIS(0.3,B1()); ALI.forEach((a,k)=>h+=bouge(a,P0[k],P1[k],1+0.2*k));
+   return h+VIS(3.5,verdict(148,262,110,"fruit"))+VIS(4.5,T(680,290,"non : encore mélangé",{c:MUTED,s:16})); } },
+ { d:10, sous:"<b>Non</b> : encore mélangé. Deuxième question : <b>moins de 50 g ?</b> Oui : fraise. Non : <b>légumes</b>.", draw:()=>{
+   let h=Q1()+trait(420,76,203,211,"oui")+trait(540,76,680,140,"non")+[0,1].map(k=>fc(P1[k][0],P1[k][1],ALI[k])).join("")+verdict(148,262,110,"fruit");
+   h+=`<g class="fade" style="animation-delay:.4s">${Q2()}</g>`;
+   h+=VIS(1.5,trait(620,186,564,306,"oui")+trait(740,186,804,306,"non"));
+   ALI.forEach((a,k)=>{ if(k>1) h+=bouge(a,P1[k],P2[k],2+0.2*k); });
+   return h+VIS(4.2,verdict(509,352,110,"fruit")+verdict(739,352,130,"légume")); } },
+ { d:9, sous:"À chaque étape, l'arbre cherche la question qui <b>sépare le mieux</b> le groupe. Ici, un <b>arbre d'exemple</b>.", draw:()=>{
+   let h=arbre();
+   h+=VIS(1,T(20,40,"À chaque étape :",{a:"start",s:17,c:GOLD})+T(20,64,"la question qui",{a:"start",s:16})+T(20,86,"sépare le mieux",{a:"start",s:16}));
+   h+=VIS(2.5,T(940,100,"arbre d'exemple :",{a:"end",s:16,c:MUTED})+T(940,122,"scikit-learn trouve",{a:"end",s:16,c:MUTED})+T(940,144,"ses questions seul",{a:"end",s:16,c:MUTED}));
+   return h+VIS(4,T(203,320,"3 feuilles pures",{s:16,c:GOLD})); } },
+ { d:10, sous:"La <b>tomate</b> (120 g, 3 g) suit le chemin : <b>non</b>, puis <b>non</b>… → « <b>légume</b> ».", draw:()=>{
+   let h=arbre();
+   h+=VIS(0.3,`<rect x="326" y="26" width="308" height="54" rx="27" fill="none" stroke="${KO}" stroke-width="3"/>`)+VIS(1.2,T(645,62,"3 g : non",{a:"start",s:18,c:KO,w:800}));
+   h+=VIS(2.5,`<line x1="540" y1="76" x2="680" y2="140" stroke="${KO}" stroke-width="6"/>`);
+   h+=VIS(3.3,`<rect x="536" y="136" width="288" height="54" rx="27" fill="none" stroke="${KO}" stroke-width="3"/>`)+VIS(3.8,T(835,170,"120 g : non",{a:"start",s:18,c:KO,w:800}));
+   h+=VIS(5,`<line x1="740" y1="186" x2="804" y2="306" stroke="${KO}" stroke-width="6"/>`);
+   h+=VIS(6.3,`<rect x="733" y="347" width="142" height="44" rx="22" fill="none" stroke="${KO}" stroke-width="4"/>`);
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="0.1s" fill="freeze"/><animateMotion dur="0.1s" begin="0s" fill="freeze" path="M480,118 L480,118"/><animateMotion dur="1.2s" begin="2.5s" fill="freeze" path="M480,118 L690,108"/><animateMotion dur="1.2s" begin="5s" fill="freeze" path="M690,108 L800,262"/><rect x="-85" y="-18" width="170" height="36" rx="18" fill="#fff" stroke="${KO}" stroke-width="3"/>${T(0,6,"tomate · 120 g · 3 g",{c:NAVY,s:15,w:800})}</g>`;
+   return h; } },
+ { d:9, sous:"On peut <b>lire pourquoi</b> l'arbre a décidé : chaque réponse est une <b>question simple</b>.", draw:()=>{
+   const E=[["sucre : 3 g","plus de 7 g ? non"],["poids : 120 g","moins de 50 g ? non"],["donc","« légume »"]]; let h="";
+   E.forEach(([a,b],k)=>{ const x=50+k*300; h+=`<g class="fade" style="animation-delay:${0.8*k}s"><rect x="${x}" y="120" width="260" height="120" rx="14" fill="${k===2?OK:'#1C2C4C'}" stroke="${k===2?OK:GOLD}" stroke-width="2"/>${T(x+130,170,a,{s:21,w:800,c:k===2?NAVY:GOLD})}${T(x+130,207,b,{s:19,c:k===2?NAVY:'#fff',w:k===2?800:600})}</g>`;
+     if(k<2) h+=VIS(0.8*k+0.6,T(x+280,190,"→",{s:30,c:GOLD})); });
+   return h+VIS(3,T(480,310,"Un arbre de décision s'explique : on suit son chemin.",{s:20,c:MUTED})); } },
+ { d:10, sous:"En Python, <b>scikit-learn</b> construit l'arbre avec <b>fit</b>, puis répond avec <b>predict</b>.", draw:()=>{
+   let h=CODE(40,20,880,['from sklearn.tree import DecisionTreeClassifier','','X = [[180, 10], [120, 12], [15, 5], [70, 5], [250, 3], [1000, 3]]   # poids, sucre','y = ["fruit", "fruit", "fruit", "légume", "légume", "légume"]','',
+     'arbre = '+G('DecisionTreeClassifier(random_state=0)'),G('arbre.fit(X, y)')+'                 # il cherche ses questions seul','print('+G('arbre.predict([[120, 3]])')+')   # la tomate'],{s:16,lh:27,r:0.3});
+   return h+VIS(5,CODE(40,272,300,["['légume']"],{s:18})+T(360,306,"ce que le programme affiche",{a:"start",c:MUTED,s:16})); } },
+ { d:9, sous:"À retenir : un <b>arbre de décision</b> pose une question à la fois, et on peut <b>lire pourquoi</b> il a décidé.", draw:()=>{
+   const L=[["Une question","à la fois"],["La meilleure","celle qui sépare le mieux"],["Un chemin","jusqu'à une feuille"],["Lisible","on sait pourquoi"]]; let h="";
+   L.forEach(([a,b],i)=>{ const x=40+i*230; h+=`<g class="fade" style="animation-delay:${0.4*i}s"><rect x="${x}" y="130" width="210" height="120" rx="12" fill="${i===3?GOLD:'#23314F'}"/>${T(x+105,180,a,{s:23,w:800,c:i===3?NAVY:GOLD})}${T(x+105,215,b,{s:15,c:i===3?NAVY:'#fff'})}</g>`; });
+   return h; } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

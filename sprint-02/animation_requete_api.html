@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le voyage d'une requête · AI Sprinters 2.3</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 2.3 · ANIMATION</div><h1>Le voyage d'une requête</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK="#4FB477";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+// cadre de code sombre, police à chasse fixe ; o.r = apparition ligne par ligne
+const CODE = (x,y,w,lines,o={}) => { const s=o.s||16, lh=o.lh||Math.round(s*1.6), hh=lines.length*lh+24;
+  let h=`<g class="fade" style="animation-delay:${o.d||0}s"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="10" fill="#0B1426" stroke="#3B4D73" stroke-width="2"/>`;
+  lines.forEach((l,k)=>{ const yy=y+12+s+k*lh+(lh-s)/2-2;
+    h+=`<text x="${x+18}" y="${yy}" font-size="${s}" fill="${o.c||CREAM}" font-family="ui-monospace,Consolas,monospace" xml:space="preserve" style="white-space:pre"${o.r!=null?' opacity="0"':''}>${l}${o.r!=null?`<set attributeName="opacity" to="1" begin="${o.r+k*0.5}s" fill="freeze"/>`:''}</text>`; });
+  return h+"</g>"; };
+const G = t => `<tspan fill="${GOLD}">${t}</tspan>`;
+const laptop = (x,y,w,h,inner) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#23314F" stroke="${GOLD}" stroke-width="2"/><rect x="${x+10}" y="${y+10}" width="${w-20}" height="${h-20}" rx="4" fill="#0B1426"/><path d="M${x-20},${y+h+4} h${w+40} l-14,16 h${-(w+12)} z" fill="#2B3B5C"/>${inner||''}`;
+const server = (x,y) => { let h=""; for(let k=0;k<3;k++){ h+=`<rect x="${x}" y="${y+k*48}" width="140" height="40" rx="6" fill="#23314F" stroke="${MUTED}" stroke-width="1.5"/><circle cx="${x+20}" cy="${y+20+k*48}" r="5" fill="${OK}"/><rect x="${x+40}" y="${y+16+k*48}" width="80" height="8" rx="4" fill="#3B4D73"/>`; } return h; };
+const CABLE="M280,215 C380,215 400,190 480,190 C560,190 600,215 730,215";
+const RETOUR="M730,215 C600,215 560,190 480,190 C400,190 380,215 280,215";
+const cloud = (c) => `<g fill="${c||'#1C2C4C'}" stroke="none"><circle cx="440" cy="200" r="42"/><circle cx="490" cy="178" r="52"/><circle cx="540" cy="204" r="38"/><rect x="420" y="200" width="140" height="42" rx="20"/></g>`;
+const decor = (o={}) => {
+  let h=`<path d="${CABLE}" fill="none" stroke="${o.cut?KO:'#3B4D73'}" stroke-width="4" stroke-dasharray="${o.cut?'10 8':'0'}"/>`;
+  h+=cloud()+T(490,215,"internet",{c:MUTED,s:18});
+  h+=laptop(70,150,200,120,o.ecran||T(170,218,"app météo",{c:GOLD,s:18}));
+  h+=server(740,140);
+  h+=T(170,322,"ton programme",{c:MUTED,s:16})+T(810,322,"service Open-Meteo",{c:MUTED,s:16});
+  return h; };
+const voyageur = (path,begin,dur,c,t,w) => `<g opacity="0"><set attributeName="opacity" to="1" begin="${begin}s" fill="freeze"/><animateMotion dur="${dur}s" begin="${begin}s" fill="freeze" path="${path}"/><rect x="${-w/2}" y="-20" width="${w}" height="40" rx="8" fill="${c}"/>${T(0,7,t,{c:NAVY,s:17,w:800,m:1})}</g>`;
+
+const SCENES = [
+ { d:8, sous:"Ton programme veut la météo de Rabat. Il va la <b>demander</b> à un <b>service</b> sur internet : une <b>API</b>.", draw:()=>{
+   return `<g class="fade">${decor()}</g>`+`<g class="fade" style="animation-delay:1.2s">${T(480,80,"Rabat : quelle température maintenant ?",{s:26,w:700})}</g>`; } },
+ { d:9, sous:"1 · Il prépare une <b>requête</b> : une <b>adresse</b> (URL) et des <b>paramètres</b>. Ici : la position de Rabat.", draw:()=>{
+   const L=[ 'import requests', '',
+     'URL = '+G('"https://api.open-meteo.com/v1/forecast"'),
+     'params = {"latitude": '+G('34.02')+', "longitude": '+G('-6.83')+',',
+     '          "current": "temperature_2m,wind_speed_10m"}', '',
+     'reponse = '+G('requests.get')+'(URL, params=params, timeout=10)' ];
+   return CODE(60,40,840,L,{s:19,lh:31,r:0.4})+`<g opacity="0"><set attributeName="opacity" to="1" begin="4.5s" fill="freeze"/>${T(480,345,"timeout=10 : on attend 10 secondes au maximum",{c:MUTED,s:17})}</g>`; } },
+ { d:8, sous:"2 · La requête <b>voyage</b> sur internet. Les paramètres sont <b>ajoutés à l'URL</b>.", draw:()=>{
+   let h=decor();
+   h+=CODE(130,18,700,['https://api.open-meteo.com/v1/forecast'+G('?latitude=34.02&amp;longitude=-6.83'),G('&amp;current=temperature_2m,wind_speed_10m')],{s:16,lh:26});
+   h+=T(860,60,"la requête",{c:MUTED,s:15,a:'start'});
+   h+=voyageur(CABLE,1,3,GOLD,"GET",70);
+   h+=`<circle cx="760" cy="160" r="7" fill="${GOLD}" opacity="0"><set attributeName="opacity" to="1" begin="4s" fill="freeze"/><animate attributeName="r" values="7;14;7" dur="0.8s" begin="4s" repeatCount="3"/></circle>`;
+   return h; } },
+ { d:8, sous:"3 · Le service <b>répond</b> en <b>JSON</b> : des clés et des valeurs, comme un dictionnaire Python.", draw:()=>{
+   let h=decor();
+   h+=voyageur(RETOUR,0.5,3,CREAM,"JSON",80);
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="3.6s" fill="freeze"/>${CODE(160,30,640,['{"current": {"temperature_2m": '+G('11.2')+', "wind_speed_10m": '+G('4.8')+'}}'],{s:17})}${T(480,108,"réponse d'exemple",{c:MUTED,s:15})}</g>`;
+   return h; } },
+ { d:10, sous:"4 · Le programme <b>lit</b> la réponse clé par clé, puis l'<b>affiche</b>.", draw:()=>{
+   let h=CODE(40,20,440,['{','  "current": {','    "temperature_2m": '+G('11.2')+',','    "wind_speed_10m": '+G('4.8'),'  }','}'],{s:17,lh:27});
+   h+=`<rect x="74" y="60" width="104" height="28" rx="5" fill="none" stroke="${GOLD}" stroke-width="2.5" opacity="0"><set attributeName="opacity" to="1" begin="1.5s" fill="freeze"/></rect>`;
+   h+=`<rect x="95" y="87" width="172" height="28" rx="5" fill="none" stroke="${GOLD}" stroke-width="2.5" opacity="0"><set attributeName="opacity" to="1" begin="2.5s" fill="freeze"/></rect>`;
+   h+=CODE(40,232,460,['data = reponse.json()','temp = data'+G('["current"]["temperature_2m"]'),'vent = data'+G('["current"]["wind_speed_10m"]')],{s:16,lh:28,r:0.6});
+   h+=laptop(560,90,360,150,`<g opacity="0"><set attributeName="opacity" to="1" begin="4s" fill="freeze"/>${T(740,172,"Rabat : 11.2 °C · vent 4.8 km/h",{c:CREAM,s:19,w:700})}</g>`);
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="5s" fill="freeze"/>${T(740,300,"valeurs de l'exemple :",{c:MUTED,s:16})}${T(740,322,"elles changent en temps réel",{c:MUTED,s:16})}</g>`;
+   return h; } },
+ { d:10, sous:"Une IA a <b>deviné</b> une clé qui n'existe pas : <b>KeyError</b>. Règle : <b>affiche la réponse</b> avant de la lire.", draw:()=>{
+   let h=`<g class="fade"><circle cx="80" cy="85" r="34" fill="#23314F" stroke="${GOLD}" stroke-width="2"/>${T(80,93,"IA",{c:GOLD,s:22,w:800})}<rect x="130" y="35" width="440" height="110" rx="14" fill="#fff"/>${T(150,68,"Pour lire la température, écris :",{a:'start',c:NAVY,s:18})}</g>`;
+   h+=CODE(150,82,400,['temp = data'+G('["temperature"]')],{s:17,d:0.4});
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="2s" fill="freeze"/>${CODE(40,175,530,['Traceback (most recent call last):','  ...','KeyError: \'temperature\''],{s:16,c:KO})}${T(305,310,"la clé « temperature » n'existe pas : elle est dans « current »",{c:MUTED,s:15})}</g>`;
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="4.5s" fill="freeze"/><rect x="610" y="40" width="310" height="280" rx="14" fill="${GOLD}"/>${T(765,85,"RÈGLE",{c:NAVY,s:24,w:800})}${T(765,125,"Affiche la réponse",{c:NAVY,s:20})}${T(765,152,"avant de la lire :",{c:NAVY,s:20})}${CODE(680,172,170,['print(data)'],{s:18})}${T(765,265,"puis copie les vraies clés.",{c:NAVY,s:18})}</g>`;
+   return h; } },
+ { d:8, sous:"Et si internet est <b>coupé</b> ? requests lève une <b>erreur</b>… et le programme <b>plante</b>.", draw:()=>{
+   let h=decor({cut:1, ecran:`<g opacity="0"><set attributeName="opacity" to="1" begin="3.5s" fill="freeze"/>${T(170,212,"programme",{c:KO,s:17})}${T(170,234,"arrêté",{c:KO,s:17})}</g>`});
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="0.6s" fill="freeze"/><path d="M465,175 l40,40 M505,175 l-40,40" stroke="${KO}" stroke-width="8" stroke-linecap="round"/></g>`;
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="1s" fill="freeze"/><set attributeName="opacity" to="0" begin="2.4s" fill="freeze"/><animateMotion dur="1.4s" begin="1s" fill="freeze" path="M280,215 C360,215 390,200 440,195"/><rect x="-35" y="-20" width="70" height="40" rx="8" fill="${GOLD}"/>${T(0,7,"GET",{c:NAVY,s:17,w:800,m:1})}</g>`;
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="2.6s" fill="freeze"/>${CODE(180,30,600,['requests.exceptions.'+'ConnectionError'],{s:18,c:KO})}</g>`;
+   return h; } },
+ { d:10, sous:"Avec <b>try / except</b>, on attrape l'erreur : l'app affiche un <b>message</b> au lieu de planter.", draw:()=>{
+   let h=CODE(30,30,600,[G('try')+':','    reponse = requests.get(URL, params=params, timeout=10)','    data = reponse.json()',G('except')+' requests.exceptions.RequestException:','    print("PANNE : le service météo ne répond pas")'],{s:16,lh:28,r:0.4});
+   h+=laptop(670,80,260,150,`<g opacity="0"><set attributeName="opacity" to="1" begin="4s" fill="freeze"/>${T(800,148,"PANNE : le service",{c:GOLD,s:17,w:700})}${T(800,172,"météo ne répond pas",{c:GOLD,s:17,w:700})}</g>`);
+   h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="5.5s" fill="freeze"/><rect x="30" y="230" width="290" height="70" rx="10" fill="#3A1C24" stroke="${KO}" stroke-width="2"/>${T(175,260,"sans try",{c:KO,s:18,w:800})}${T(175,284,"le programme s'arrête",{s:16})}<rect x="340" y="230" width="290" height="70" rx="10" fill="#17332A" stroke="${OK}" stroke-width="2"/>${T(485,260,"avec try / except",{c:OK,s:18,w:800})}${T(485,284,"il affiche un message",{s:16})}</g>`;
+   return h; } },
+ { d:9, sous:"À retenir : une <b>requête</b>, une <b>réponse JSON</b>, <b>print</b> avant de lire, <b>try / except</b> pour les pannes.", draw:()=>{
+   const L=[["Requête","URL + paramètres"],["Réponse","en JSON"],["print(data)","avant de lire"],["try / except","si le service tombe"]]; let h="";
+   L.forEach(([a,b],i)=>{ const x=40+i*230; h+=`<g class="fade" style="animation-delay:${0.4*i}s"><rect x="${x}" y="130" width="210" height="120" rx="12" fill="${i===3?GOLD:'#23314F'}"/>${T(x+105,180,a,{s:i>=2?21:24,w:800,c:i===3?NAVY:GOLD,m:i>=2})}${T(x+105,215,b,{s:17,c:i===3?NAVY:'#fff'})}</g>`; });
+   return h; } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+nom,poids,sucre,eau,couleur,etiquette
+pomme,180,10,86,rouge,fruit
+banane,120,12,75,jaune,fruit
+fraise,15,5,91,rouge,fruit
+pastèque,5000,6,92,vert,fruit
+raisin,5,16,81,vert,fruit
+orange,150,9,87,orange,fruit
+cerise,8,13,82,rouge,fruit
+kiwi,75,9,83,vert,fruit
+poire,170,10,84,vert,fruit
+mangue,300,14,83,orange,fruit
+carotte,70,5,88,orange,légume
+courgette,300,2,95,vert,légume
+pomme de terre,200,1,79,jaune,légume
+poireau,250,3,83,vert,légume
+chou,1000,3,92,vert,légume
+brocoli,400,2,89,vert,légume
+navet,150,4,92,blanc,légume
+poivron,150,4,92,rouge,légume
+oignon,110,4,89,blanc,légume
+haricot,5,3,90,vert,légume
+betterave,150,9,88,rouge,légume

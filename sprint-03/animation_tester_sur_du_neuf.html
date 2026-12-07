@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tester sur du neuf · AI Sprinters 3.3</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 3.3 · ANIMATION</div><h1>Tester sur du neuf</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK="#4CC38A", BLEU="#4FB3D9", ROSE="#E07A9B";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+// apparition SMIL : caché puis visible à t secondes
+const VIS = t => `opacity="0"><set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/`;
+// cadre de code sombre, police à chasse fixe
+const CODE = (x,y,w,lignes,s=16) => { const lh=s*1.7; let h=`<rect x="${x}" y="${y}" width="${w}" height="${lignes.length*lh+22}" rx="10" fill="#0B1426" stroke="#33415E" stroke-width="1.5"/>`;
+  lignes.forEach((l,k)=>{ h+=T(x+16,y+11+s+k*lh,l,{a:'start',s,m:1,w:500,c:l.startsWith('#')?MUTED:'#E6EDF7'}); }); return h; };
+// dessins 5 × 5
+const M = {
+  rondA:[".###.","#...#","#...#","#...#",".###."], rondB:[".....",".###.",".#.#.",".###.","....."], rondC:["###..","#.#..","###..",".....","....."],
+  croixA:["#...#",".#.#.","..#..",".#.#.","#...#"], croixB:["..#..","..#..","#####","..#..","..#.."],
+  traitA:[".....",".....","#####",".....","....."], traitB:["..#..","..#..","..#..","..#..","..#.."], traitC:["#....",".#...","..#..","...#.","....#"] };
+const GRILLE = (x,y,c,p) => { let h=`<rect x="${x-2}" y="${y-2}" width="${c*5+4}" height="${c*5+4}" rx="3" fill="${CREAM}"/>`;
+  p.forEach((r,j)=>[...r].forEach((ch,k)=>{ h+=`<rect x="${x+k*c}" y="${y+j*c}" width="${c-1}" height="${c-1}" fill="${ch==='#'?NAVY:'#E6DDC6'}"/>`; })); return h; };
+const PERSO = (x,y,c,nom) => `<circle cx="${x}" cy="${y}" r="24" fill="${c}"/><rect x="${x-30}" y="${y+30}" width="60" height="70" rx="22" fill="${c}"/>`+T(x,y+125,nom,{s:15,c:MUTED});
+const BULLE = (x,y,w,t,s=18) => `<rect x="${x}" y="${y}" width="${w}" height="50" rx="12" fill="#fff"/>`+T(x+w/2,y+32,t,{c:NAVY,s});
+// les 12 dessins nouveaux : [vérité, réponse de l'IA, dessin]
+const NEUFS = [["rond","rond","rondA"],["rond","croix","rondB"],["croix","croix","croixA"],["trait","trait","traitA"],["trait","rond","traitB"],["rond","trait","rondC"],
+               ["croix","rond","croixB"],["croix","croix","croixA"],["trait","rond","traitC"],["rond","rond","rondB"],["croix","croix","croixA"],["trait","trait","traitA"]];
+const FAM = ["rond","croix","trait"];
+const MAT = [[0,0,0],[0,0,0],[0,0,0]]; NEUFS.forEach(([v,p])=>MAT[FAM.indexOf(v)][FAM.indexOf(p)]++);  // donne [[2,1,1],[1,3,0],[2,0,2]]
+const MX=560, MY=120, CW=100, CH=72;
+const MATRICE = (remplir) => { let h=T(MX+150,62,"la réponse de l'IA →",{s:17,c:GOLD});
+  h+=`<text transform="translate(${MX-110} ${MY+108}) rotate(-90)" text-anchor="middle" font-size="17" font-weight="600" fill="${GOLD}" font-family="system-ui,Segoe UI,Arial">la vérité →</text>`;
+  FAM.forEach((f,k)=>{ h+=T(MX+k*CW+CW/2,MY-14,f,{s:17,c:MUTED}); h+=T(MX-12,MY+k*CH+CH/2+6,f,{a:'end',s:17,c:MUTED}); });
+  MAT.forEach((ligne,r)=>ligne.forEach((v,c)=>{ const x=MX+c*CW, y=MY+r*CH, n=r*3+c;
+    h+=`<rect x="${x+3}" y="${y+3}" width="${CW-6}" height="${CH-6}" rx="8" fill="#23314F"/>`;
+    h+= remplir ? `<g ${VIS(0.8+n*0.7)}>${T(x+CW/2,y+CH/2+11,v,{s:32,w:800})}</g>` : T(x+CW/2,y+CH/2+11,v,{s:32,w:800}); }));
+  return h; };
+
+const SCENES = [
+ { d:8, sous:"La dev du club annonce : son IA de dessins réussit <b>100 %</b>. Le testeur arrive avec <b>12 dessins nouveaux</b>.", draw:()=>{
+   let h=PERSO(90,170,GOLD,"la dev du club")+`<g ${VIS(0.6)}>${BULLE(160,50,330,"Mon IA : 100 % de réussite !")}</g>`;
+   [["rond","rondA"],["croix","croixA"],["trait","traitA"]].forEach(([n,p],k)=>{ h+=`<g class="fade" style="animation-delay:${1.2+0.4*k}s">${GRILLE(300+k*140,210,16,M[p])}${T(340+k*140,320,n,{s:18})}</g>`; });
+   h+=T(480,355,"exemples de dessins 5 × 5",{s:15,c:MUTED});
+   h+=`<g ${VIS(3.8)}>${PERSO(860,170,BLEU,"le testeur")}</g><g ${VIS(4.6)}>${BULLE(450,120,350,"J'ai 12 dessins qu'elle n'a jamais vus.",17)}</g>`;
+   return h; } },
+ { d:9, sous:"Un contrôle dont tu <b>connais déjà les questions</b> ne prouve rien. Seules des <b>questions nouvelles</b> montrent si tu as compris.", draw:()=>{
+   let h="";
+   [[110,"Questions connues d'avance","✓",OK],[570,"Questions jamais vues","?",GOLD]].forEach(([x,titre,m,c],k)=>{
+     const t0=k?3.6:0.3;
+     h+=`<g class="fade" style="animation-delay:${t0}s">`+T(x+140,45,titre,{s:18,c:k?GOLD:'#fff'})+`<rect x="${x}" y="65" width="280" height="250" rx="8" fill="#fff"/>`;
+     for(let j=0;j<5;j++){ h+=`<rect x="${x+24}" y="${95+j*42}" width="${150-j*12}" height="14" rx="4" fill="#CBD5E1"/>`+T(x+230,108+j*42,m,{s:22,w:800,c:c}); }
+     h+=`</g>`; });
+   h+=`<g transform="rotate(-10 250 300)" ${VIS(2)}><rect x="170" y="268" width="160" height="62" rx="8" fill="none" stroke="${GOLD}" stroke-width="5"/>${T(250,311,"20 / 20",{s:32,w:800,c:GOLD})}</g>`;
+   h+=`<g ${VIS(2.6)}>${T(250,365,"appris par cœur, rien de prouvé",{s:17,c:MUTED})}</g>`;
+   h+=`<g ${VIS(5.6)}>${T(710,365,"là, on voit si tu as compris",{s:17,c:GOLD})}</g>`;
+   return h; } },
+ { d:9, sous:"Son score : <b>1.0</b>… mais mesuré sur ses <b>30 dessins d'apprentissage</b>, ceux que l'IA a <b>déjà vus</b>.", draw:()=>{
+   const P=["rondA","croixA","traitA","rondB","croixB","traitB","rondC","croixA","traitC","rondA"]; let h="";
+   for(let n=0;n<30;n++){ const x=40+(n%10)*52, y=60+Math.floor(n/10)*78;
+     h+=GRILLE(x,y,7,M[P[(n*7)%10]])+`<g ${VIS(0.3+n*0.12)}>${T(x+17,y+58,"✓",{s:18,w:800,c:OK})}</g>`; }
+   h+=T(300,325,"ses 30 dessins d'apprentissage",{s:16,c:MUTED});
+   h+=`<g class="fade" style="animation-delay:1s">`+CODE(610,70,310,["&gt;&gt;&gt; ia.fit(X, y)","&gt;&gt;&gt; ia.score(X, y)","1.0"],17)+`</g>`;
+   h+=`<g ${VIS(4.4)}>${T(765,250,"1.0 = 100 %",{s:34,w:800,c:GOLD})}</g>`;
+   h+=`<g ${VIS(6)}>${T(765,300,"…sur des dessins déjà vus",{s:18,c:KO})}</g>`;
+   return h; } },
+ { d:10, sous:"Sur les <b>12 dessins nouveaux</b>, dessin par dessin : <b>7 justes sur 12</b>, soit <b>58 %</b>.", draw:()=>{
+   let h="";
+   NEUFS.forEach(([v,p,d],n)=>{ const x=55+(n%6)*148, y=n<6?30:192, ok=v===p;
+     h+=`<g ${VIS(0.4+n*0.55)}>${GRILLE(x,y,12,M[d])}${T(x+75,y+22,ok?"✓":"✗",{a:'start',s:34,w:800,c:ok?OK:KO})}`;
+     h+=T(x+30,y+88,"vrai : "+v,{s:15,c:MUTED})+T(x+30,y+110,"IA : "+p,{s:15,c:ok?'#fff':KO})+`</g>`; });
+   h+=`<g ${VIS(7.3)}><rect x="250" y="335" width="460" height="52" rx="10" fill="${GOLD}"/>${T(480,371,"7 / 12 = 58 %",{s:30,w:800,c:NAVY})}</g>`;
+   return h; } },
+ { d:10, sous:"La <b>matrice de confusion</b> range chaque dessin : ligne = <b>la vérité</b>, colonne = <b>la réponse de l'IA</b>.", draw:()=>{
+   let h=`<g class="fade" style="animation-delay:.3s">`+CODE(30,120,380,["from sklearn.metrics import \\","    confusion_matrix","","confusion_matrix(vrai, predit)"],15)+`</g>`;
+   h+=T(220,300,"12 dessins nouveaux, rangés un par un",{s:16,c:MUTED});
+   return h+MATRICE(true); } },
+ { d:10, sous:"La <b>diagonale</b> = les bonnes réponses : 2 + 3 + 2 = <b>7</b>. Et <b>2 traits</b> ont été pris pour des <b>ronds</b>.", draw:()=>{
+   let h=MATRICE(false);
+   [0,1,2].forEach(k=>{ h+=`<rect x="${MX+k*CW+3}" y="${MY+k*CH+3}" width="${CW-6}" height="${CH-6}" rx="8" fill="none" stroke="${GOLD}" stroke-width="4" ${VIS(0.6+k*0.5)}></rect>`; });
+   h+=`<g ${VIS(2.2)}>${T(250,150,"2 + 3 + 2 = 7",{s:34,w:800,c:GOLD})}${T(250,182,"la diagonale : les bonnes réponses",{s:17,c:'#fff'})}</g>`;
+   h+=`<rect x="${MX+3}" y="${MY+2*CH+3}" width="${CW-6}" height="${CH-6}" rx="8" fill="none" stroke="${KO}" stroke-width="4" ${VIS(5)}></rect>`;
+   h+=`<g ${VIS(5.4)}>${T(250,270,"2 traits pris pour des ronds",{s:22,w:700,c:KO})}<line x1="410" y1="${MY+2*CH+36}" x2="${MX-60}" y2="${MY+2*CH+36}" stroke="${KO}" stroke-width="3"/><path d="M${MX-60},${MY+2*CH+28} L${MX-46},${MY+2*CH+36} L${MX-60},${MY+2*CH+44} Z" fill="${KO}"/></g>`;
+   return h; } },
+ { d:10, sous:"La bonne méthode : <b>train_test_split</b> met de côté <b>30 %</b> des exemples. Sur 30 : <b>21 pour apprendre</b>, <b>9 pour tester</b>.", draw:()=>{
+   const TEST=[2,5,9,13,16,20,22,26,29], COL=[GOLD,BLEU,ROSE]; let h="", a=0, b=0;
+   h+=`<g opacity="1"><set attributeName="opacity" to="0" begin="1.6s" fill="freeze"/>${T(480,38,"30 exemples (exemple)",{s:17,c:MUTED})}</g>`;
+   for(let n=0;n<30;n++){ const x0=390+(n%6)*30, y0=55+Math.floor(n/6)*30; let x1,y1;
+     if(TEST.includes(n)){ x1=700+(b%3)*30; y1=240+Math.floor(b/3)*30; b++; } else { x1=80+(a%7)*30; y1=240+Math.floor(a/7)*30; a++; }
+     const t=(1.7+n*0.06).toFixed(2);
+     h+=`<rect x="${x0}" y="${y0}" width="24" height="24" rx="4" fill="${COL[n%3]}" opacity="0"><set attributeName="opacity" to="1" begin="${(0.1+n*0.03).toFixed(2)}s" fill="freeze"/>`+
+        `<animate attributeName="x" from="${x0}" to="${x1}" begin="${t}s" dur="1.2s" fill="freeze"/><animate attributeName="y" from="${y0}" to="${y1}" begin="${t}s" dur="1.2s" fill="freeze"/></rect>`; }
+   h+=`<g ${VIS(3.6)}>${T(185,350,"21 pour apprendre (70 %)",{s:19,c:GOLD})}${T(185,375,"X_train, y_train",{s:15,c:MUTED,m:1})}${T(745,350,"9 pour tester (30 %)",{s:19,c:BLEU})}${T(745,375,"X_test, y_test",{s:15,c:MUTED,m:1})}</g>`;
+   h+=`<g ${VIS(4.8)}>${CODE(90,40,780,["X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3)"],15)}</g>`;
+   h+=`<g ${VIS(6.2)}>${T(480,160,"Les 9 dessins de test restent cachés pendant l'apprentissage.",{s:18,c:'#fff'})}</g>`;
+   return h; } },
+ { d:9, sous:"À retenir : une IA se juge sur des <b>exemples qu'elle n'a jamais vus</b>.", draw:()=>{
+   const L=[["Séparer","70 % / 30 %"],["Apprendre","sur les 70 %"],["Tester","sur du neuf"],["Juger","sur l'inconnu"]]; let h="";
+   L.forEach(([a,b],i)=>{ const x=40+i*230; h+=`<g class="fade" style="animation-delay:${0.4*i}s"><rect x="${x}" y="130" width="210" height="120" rx="12" fill="${i===3?GOLD:'#23314F'}"/>${T(x+105,180,a,{s:24,w:800,c:i===3?NAVY:GOLD})}${T(x+105,215,b,{s:17,c:i===3?NAVY:'#fff'})}</g>`; });
+   h+=`<g class="fade" style="animation-delay:2s">${T(480,310,"100 % sur du déjà-vu ne prouve rien : 58 % sur du neuf dit la vérité.",{s:17,c:MUTED})}</g>`;
+   return h; } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'IA qui appelle un outil · AI Sprinters 6.1</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 6.1 · ANIMATION</div><h1>L'IA qui appelle un outil</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK2="#7BD88F", BLUE="#8EC5FF";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+// ---- cadre de code (repris de l'animation de la boucle) ----
+const KW=/\b(from|import|while|if|not|in|for|True|False|break)\b/g, FN=/\b(demande|print|append|input|chat_input|title)\b/g;
+function coul(s){
+  let c=s.startsWith("#")?0:s.indexOf(" #"), code=s, com="";
+  if(c>=0){ code=s.slice(0,c); com=s.slice(c); }
+  const h=code.split(/("[^"]*")/).map((p,k)=>k%2?`<tspan fill="#9FD49F">${esc(p)}</tspan>`:esc(p).replace(KW,`<tspan fill="${GOLD}">$1</tspan>`).replace(FN,`<tspan fill="${BLUE}">$1</tspan>`)).join("");
+  return h+(com?`<tspan fill="${MUTED}">${esc(com)}</tspan>`:"");
+}
+function code(x,y,w,h,titre,lines,o={}){
+  const fs=o.fs||15, lh=o.lh||23, b0=y+(o.top||(titre?46:30));
+  const ly=k=>b0+k*lh-fs*0.35-(lh-2)/2;
+  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#0B1426" stroke="#2B3B5C" stroke-width="1.5"/>`;
+  if(titre) s+=[KO,GOLD,OK2].map((c,k)=>`<circle cx="${x+16+k*14}" cy="${y+16}" r="4" fill="${c}"/>`).join("")+T(x+64,y+21,titre,{a:'start',s:13,c:MUTED,m:1,w:400});
+  if(o.hl&&o.hl.length) s+=`<rect x="${x+6}" y="${ly(o.hl[0][0])}" width="${w-12}" height="${lh-2}" rx="4" fill="${GOLD}" fill-opacity=".3" stroke="${GOLD}" opacity="0"><set attributeName="opacity" to="1" begin="${o.hl[0][1]}s" fill="freeze"/>${o.hl.map(([k,t])=>`<set attributeName="y" to="${ly(k)}" begin="${t}s" fill="freeze"/>`).join("")}</rect>`;
+  lines.forEach((l,k)=>{ const ind=l.match(/^ */)[0].length;
+    const t=`<text x="${x+16+ind*fs*0.6}" y="${b0+k*lh}" font-size="${fs}" fill="${CREAM}" font-family="ui-monospace,Consolas,monospace">${coul(l.trimStart())}</text>`;
+    s+=o.fade?`<g class="fade" style="animation-delay:${(o.f0||0.2)+k*o.fade}s">${t}</g>`:t; });
+  return s;
+}
+
+// ---- briques de scène ----
+// apparaît au temps b (et disparaît au temps e si donné)
+const at=(b,inner,e)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${b}s" fill="freeze"/>${e!=null?`<set attributeName="opacity" to="0" begin="${e}s" fill="freeze"/>`:""}${inner}</g>`;
+// élément qui voyage : invisible au départ, apparaît en b puis glisse de (dx,dy)
+const move=(inner,dx,dy,b,dur)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${b}s" fill="freeze"/><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} ${dy}" begin="${b}s" dur="${dur}s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".4 0 .2 1"/>${inner}</g>`;
+// affiché d'abord sur place (b0), puis remplacé en b1 par une copie qui voyage de dx
+const send=(inner,dx,b0,b1,dur)=>at(b0,inner,b1)+move(inner,dx,0,b1,dur);
+
+function prog(x,y,w,h){ const cx=x+w/2, cy=y+h/2;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#23314F"/>`+T(cx,cy-18,"{ }",{s:40,c:GOLD,m:1,w:700})+T(cx,cy+24,"Ton",{s:19})+T(cx,cy+48,"programme",{s:19})+T(cx,cy+74,"assistant.py",{s:13,m:1,c:MUTED,w:400}); }
+function ia(x,y,w,h,sous){ const cx=x+w/2, cy=y+h/2;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#0B1426" stroke="${GOLD}" stroke-width="3"/>`+
+    `<line x1="${cx}" y1="${cy-74}" x2="${cx}" y2="${cy-60}" stroke="${GOLD}" stroke-width="3"/><circle cx="${cx}" cy="${cy-78}" r="5" fill="${GOLD}"/>`+
+    `<rect x="${cx-36}" y="${cy-60}" width="72" height="52" rx="12" fill="${GOLD}"/><circle cx="${cx-14}" cy="${cy-36}" r="6" fill="${NAVY}"/><circle cx="${cx+14}" cy="${cy-36}" r="6" fill="${NAVY}"/><rect x="${cx-12}" y="${cy-22}" width="24" height="4" rx="2" fill="${NAVY}"/>`+
+    T(cx,cy+26,"IA du club",{s:20,w:800,c:GOLD})+(sous?T(cx,cy+50,sous,{s:14,c:MUTED,w:400}):""); }
+function bulle(x,y,w,lines,o={}){ const h=lines.length*24+16, c=o.c||'#fff';
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${o.f||'#2B3B5C'}" stroke="${o.st||'none'}" stroke-width="2"/>`+lines.map((l,k)=>T(x+16,y+27+k*24,esc(l),{a:'start',s:17,c,w:o.w||500})).join(""); }
+const RC={system:OK2,user:BLUE,assistant:GOLD};
+function carte(x,y,w,role,txt,o={}){ const h=o.h||44, c=RC[role];
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#1A2744" stroke="${c}" stroke-width="2"/>`+T(x+12,y+h/2+5,role,{a:'start',s:15,m:1,c,w:700})+T(x+(o.tx||108),y+h/2+6,esc(txt),{a:'start',s:o.s||16,c:CREAM,w:400}); }
+function pile(x,y,w,L,o={}){ const h=o.h||44, g=o.g||8; return L.map(([r,t],k)=>carte(x,y+k*(h+g),w,r,t,o)).join(""); }
+const fleche=(x1,x2,y,c)=>{ const d=x2>x1?1:-1; return `<line x1="${x1}" y1="${y}" x2="${x2-d*10}" y2="${y}" stroke="${c}" stroke-width="3"/><path d="M${x2} ${y} l${-d*14} -8 v16 z" fill="${c}"/>`; };
+const card=(x,a,b,c,hi,d)=>`<g class="fade" style="animation-delay:${d}s"><rect x="${x}" y="110" width="210" height="160" rx="12" fill="${hi?GOLD:'#23314F'}"/>${T(x+105,165,a,{s:24,w:800,c:hi?NAVY:GOLD})}${T(x+105,205,b,{s:17,c:hi?NAVY:'#fff'})}${T(x+105,232,c,{s:17,c:hi?NAVY:'#fff'})}</g>`;
+const titre=(t,c)=>`<g class="fade">${T(480,40,t,{s:20,w:800,c:c||GOLD})}</g>`;
+const decor=sous=>prog(20,70,150,250)+ia(790,70,150,250,sous);
+
+// ---- l'IA qui appelle un outil (séance 6.1) ----
+function progr(x,y,w,h,fichier){ const cx=x+w/2, cy=y+h/2;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="#23314F"/>`+T(cx,cy-18,"{ }",{s:40,c:GOLD,m:1,w:700})+T(cx,cy+24,"Ton",{s:19})+T(cx,cy+48,"programme",{s:19})+T(cx,cy+74,fichier||"defi1_outil.py",{s:13,m:1,c:MUTED,w:400}); }
+const msg=(x,y,w,txt,c)=>`<rect x="${x}" y="${y}" width="${w}" height="38" rx="8" fill="#1A2744" stroke="${c}" stroke-width="2"/>`+T(x+w/2,y+25,esc(txt),{s:15,m:1,c,w:700});
+const faux=(x,y,t)=>`<rect x="${x}" y="${y}" width="150" height="40" rx="10" fill="#3A1D25" stroke="${KO}" stroke-width="2"/>`+T(x+75,y+27,t,{s:19,c:KO,w:800});
+
+const SCENES = [
+ { d:10, sous:"Le testeur demande : « Combien font <b>1234 × 56</b> ? » L'IA du club répond 3 fois, avec aplomb. <b>3 nombres, 3 faux.</b> La bonne valeur : 69 104.", draw:()=>{
+   let h=titre("L'IA seule devine")+progr(20,70,150,250)+ia(790,70,150,250,"qwen2.5 1,5B");
+   h+=at(.4,bulle(200,90,250,["Combien font 1234 × 56 ?"],{f:"#23314F"}));
+   h+=at(1.2,fleche(460,780,113,GOLD));
+   h+=at(2.6,faux(220,190,"68 864"))+at(3.8,faux(400,190,"68 464"))+at(5,faux(580,190,"68 784"));
+   h+=at(6.6,T(480,290,"la bonne valeur : 69 104",{s:20,c:OK2,w:800}));
+   h+=at(7.8,T(480,350,"Une IA qui parle prédit des chiffres. Elle ne calcule pas.",{s:18,c:CREAM,w:600}));
+   return h; }},
+ { d:11, sous:"On lui donne un <b>outil</b> : une fonction de TON programme. L'IA ne reçoit pas le code, seulement sa <b>fiche</b> : le nom, les paramètres, et la 1re ligne de la docstring, le <b>mode d'emploi</b>.", draw:()=>{
+   let h=titre("On lui donne un outil");
+   h+=at(.3,code(20,64,560,250,"defi1_outil.py",["def calculer(a, operation, b):","    \"\"\"Fait un calcul exact entre deux nombres.","    a : le premier nombre","    operation : +, -, * ou /","    b : le deuxième nombre","    \"\"\"","    if operation == \"*\":","        return a * b"],{fs:15,hl:[[1,2.2]]}));
+   h+=at(3,T(300,345,"↑ le mode d'emploi : c'est lui que l'IA lit pour choisir",{s:16,c:GOLD,w:700}));
+   h+=at(4.6,fleche(590,690,180,GOLD)+T(640,165,"la fiche",{s:13,c:MUTED,w:400}));
+   h+=at(5,ia(720,70,220,240,"+ 1 outil : calculer"));
+   return h; }},
+ { d:11, sous:"L'IA ne répond pas tout de suite. Elle renvoie une <b>demande</b> : « appelle calculer avec 1234, *, 56 ». Elle choisit l'outil et les nombres. <b>Elle ne calcule toujours rien.</b>", draw:()=>{
+   let h=titre("L'IA demande, elle ne calcule pas")+progr(20,70,150,250)+ia(790,70,150,250,"+ calculer");
+   h+=at(.4,send(msg(200,90,250,"1234 × 56 ?",BLUE),330,.4,1.2,1.4));
+   h+=at(3.2,send(msg(400,200,370,"calculer(1234, \"*\", 56)",GOLD),-220,3.2,4.4,1.4));
+   h+=at(6.2,T(480,320,"une demande d'outil, pas une réponse",{s:18,c:GOLD,w:700}));
+   return h; }},
+ { d:12, sous:"C'est <b>ton programme</b> qui fait le travail : il lance calculer(1234, \"*\", 56), obtient <b>69 104</b>, et renvoie ce résultat à l'IA. L'IA écrit enfin sa réponse. Ton écran affiche l'<b>outil utilisé</b>.", draw:()=>{
+   let h=titre("Ton programme fait le travail",OK2)+progr(20,70,150,250)+ia(790,70,150,250,"+ calculer");
+   h+=at(.4,`<rect x="190" y="90" width="200" height="60" rx="10" fill="${OK2}" fill-opacity=".18" stroke="${OK2}" stroke-width="2"/>`+T(290,126,"1234 * 56 = 69104",{s:16,m:1,c:OK2,w:800}));
+   h+=at(1.8,send(msg(200,170,200,"résultat : 69104",OK2),380,1.8,2.8,1.4));
+   h+=at(5,bulle(200,250,560,["Le produit de 1234 fois 56 est 69104."],{f:"#FFF7DB",c:NAVY,st:"#A16207"}));
+   h+=at(6.6,T(210,330,"Outil utilisé : calculer(a=1234, operation='*', b=56) → 69104",{a:'start',s:15,m:1,c:GOLD,w:700}));
+   h+=at(8,T(480,375,"3 fois sur 3, le 03/12.",{s:16,c:CREAM,w:600}));
+   return h; }},
+ { d:12, sous:"Le chatbot du club reçoit l'outil <b>compter_entrainements</b>, avec un mode d'emploi vague : « Fonction du club. » Question : « Combien d'entraînements avant le tournoi du 14 décembre ? » <b>Aucune demande, 3 fois sur 3.</b>", draw:()=>{
+   let h=titre("Un mode d'emploi vague",KO);
+   h+=at(.3,code(20,64,430,120,"chasse_bugs_outil.py",["def compter_entrainements(date_fin):","    \"\"\"Fonction du club.\"\"\""],{fs:15,hl:[[1,1.4]]}));
+   h+=at(2,ia(790,70,150,250,"+ 1 outil"));
+   h+=at(3,bulle(20,210,340,["Il reste 17 entraînements."],{f:"#3A1D25",c:"#FFD5D5",st:KO}));
+   h+=at(4.4,bulle(20,270,520,["Je vais compter les entraînements pour vous."],{f:"#3A1D25",c:"#FFD5D5",st:KO}));
+   h+=at(5.6,T(560,300,"… et rien ne suit",{a:'start',s:17,c:KO,w:800}));
+   h+=at(7,T(30,365,"Outil utilisé : aucun",{a:'start',s:17,m:1,c:GOLD,w:700}));
+   return h; }},
+ { d:13, sous:"On change <b>une phrase</b> : le mode d'emploi dit quand s'en servir, et le rôle dit « ne devine jamais un nombre ». Cette fois, l'IA demande l'outil <b>3 fois sur 3</b>. Le calendrier le confirme : <b>3</b> entraînements.", draw:()=>{
+   let h=titre("Une phrase change tout",OK2);
+   h+=at(.3,code(20,64,600,120,"",["\"\"\"Donne le nombre exact d'entraînements qui restent avant","une date. À utiliser pour toute question « combien d'entraînements ».\"\"\""],{fs:14,top:40}));
+   h+=at(2.4,T(30,215,"compter_entrainements(date_fin='2026-12-14') → 3",{a:'start',s:16,m:1,c:GOLD,w:700}));
+   h+=at(3.6,bulle(20,240,520,["Il reste 3 entraînements avant le tournoi du 14 décembre."],{f:"#FFF7DB",c:NAVY,st:"#A16207"}));
+   [["sam 05",0],["mer 09",1],["sam 12",2]].forEach(([j,k])=>{ h+=at(5+k*.7,`<rect x="${660+k*95}" y="90" width="80" height="70" rx="10" fill="${OK2}" fill-opacity=".2" stroke="${OK2}" stroke-width="2"/>`+T(700+k*95,132,j,{s:17,c:OK2,w:800})); });
+   h+=at(7.2,`<rect x="660" y="180" width="270" height="56" rx="10" fill="${GOLD}"/>`+T(795,215,"lun 14 · tournoi",{s:18,c:NAVY,w:800}));
+   h+=at(8.6,T(795,290,"3 entraînements",{s:22,c:OK2,w:800}));
+   return h; }},
+ { d:14, sous:"À retenir : l'IA <b>choisit</b>, avec le mode d'emploi ; ton programme <b>fait</b> ; ton écran <b>montre</b> l'outil utilisé. Et jamais un outil qui <b>envoie</b> ou <b>supprime</b> quelque chose.", draw:()=>{
+   let h=titre("Ce qu'il faut retenir");
+   h+=card(40,"1 · Choisir","l'IA demande","l'outil",0,.4);
+   h+=card(270,"2 · Le mode","d'emploi","décide de tout",0,1.4);
+   h+=card(500,"3 · Faire","ton programme","fait le travail",0,2.4);
+   h+=card(730,"4 · Montrer","« Outil utilisé »","sous la réponse",1,3.4);
+   h+=at(5,T(480,320,"« Je vais compter… » n'est pas une action. Une action, ça se voit.",{s:18,c:CREAM,w:600}));
+   h+=at(7,T(480,360,"Jamais d'outil qui envoie un message ou supprime un fichier.",{s:17,c:KO,w:700}));
+   return h; }},
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>

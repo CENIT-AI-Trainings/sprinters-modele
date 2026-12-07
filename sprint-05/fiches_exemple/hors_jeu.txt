@@ -1,0 +1,1 @@
+Un hors-jeu est sifflé quand l'attaquant est plus près du but que l'avant-dernier défenseur au moment de la passe.

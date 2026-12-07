@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moyenne ou médiane ? · AI Sprinters 1.3</title>
+<style>
+  :root { --navy:#12203A; --cream:#F7F1E3; --gold:#C9A227; --ink:#1F2937; --muted:#64748B; --ko:#B91C1C; --ok:#15803D; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:var(--navy); color:#fff; font:16px/1.45 system-ui,"Segoe UI",Arial,sans-serif; display:flex; flex-direction:column; }
+  header { padding:10px 18px; border-bottom:2px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  header .k { font:600 12px ui-monospace,Consolas,monospace; color:var(--gold); letter-spacing:.06em; }
+  header h1 { margin:0; font-size:18px; }
+  .stage { flex:1; display:flex; align-items:center; justify-content:center; padding:14px; min-height:360px; }
+  svg { width:100%; max-width:960px; height:auto; }
+  .sous { min-height:74px; padding:10px 20px; text-align:center; font-size:20px; background:#0B1426; border-top:1px solid #23314F; }
+  .sous b { color:var(--gold); }
+  .barre { display:flex; align-items:center; justify-content:center; gap:10px; padding:10px; background:#0B1426; flex-wrap:wrap; }
+  button { font:600 14px system-ui,sans-serif; border:1px solid var(--gold); background:transparent; color:#fff; border-radius:6px; padding:7px 14px; cursor:pointer; }
+  button.plein { background:var(--gold); color:var(--navy); }
+  .points { display:flex; gap:6px; }
+  .points i { width:10px; height:10px; border-radius:50%; background:#33415E; display:block; cursor:pointer; }
+  .points i.on { background:var(--gold); }
+  .fade { animation: fade .6s ease-out both; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+  @media (prefers-reduced-motion: reduce) { .fade { animation:none } }
+</style>
+</head>
+<body>
+<header>
+  <div><div class="k">// AI SPRINTERS · SÉANCE 1.3 · ANIMATION</div><h1>Moyenne ou médiane ?</h1></div>
+  <div class="k" id="compteur"></div>
+</header>
+<div class="stage"><svg id="svg" viewBox="0 0 960 400" role="img" aria-labelledby="sous"></svg></div>
+<div class="sous" id="sous" aria-live="polite"></div>
+<div class="barre">
+  <button id="prec" aria-label="Scène précédente">◀ Précédent</button>
+  <button class="plein" id="lecture">❚❚ Pause</button>
+  <button id="suiv" aria-label="Scène suivante">Suivant ▶</button>
+  <div class="points" id="points"></div>
+</div>
+<script>
+const NAVY="#12203A", GOLD="#C9A227", CREAM="#F7F1E3", MUTED="#8EA0BF", KO="#E05555", OK2="#7BD88F";
+const T = (x,y,t,o={}) => `<text x="${x}" y="${y}" text-anchor="${o.a||'middle'}" font-size="${o.s||20}" font-weight="${o.w||600}" fill="${o.c||'#fff'}" font-family="${o.m?'ui-monospace,Consolas,monospace':'system-ui,Segoe UI,Arial'}">${t}</text>`;
+const chip = (x,y,w,t,c,d) => `<g class="fade" style="animation-delay:${d||0}s"><rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="${c}"/>${T(x+w/2,y+30,t,{c:c===GOLD?NAVY:'#fff',s:20})}</g>`;
+
+// ---- cadre de code (fond sombre, police à chasse fixe, coloration simple) ----
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const KW=/\b(import|while|if|elif|else|True|False)\b/g, FN=/\b(sum|len|sorted|print)\b/g;
+function coul(s){
+  let c=s.startsWith("#")?0:s.indexOf(" #"), code=s, com="";
+  if(c>=0){ code=s.slice(0,c); com=s.slice(c); }
+  const h=code.split(/("[^"]*")/).map((p,k)=>k%2?`<tspan fill="#9FD49F">${esc(p)}</tspan>`:esc(p).replace(KW,`<tspan fill="${GOLD}">$1</tspan>`).replace(FN,`<tspan fill="#8EC5FF">$1</tspan>`)).join("");
+  return h+(com?`<tspan fill="${MUTED}">${esc(com)}</tspan>`:"");
+}
+function code(x,y,w,h,titre,lines,o={}){
+  const fs=o.fs||15, lh=o.lh||23, b0=y+(o.top||(titre?46:30));
+  const ly=k=>b0+k*lh-fs*0.35-(lh-2)/2;
+  let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#0B1426" stroke="#2B3B5C" stroke-width="1.5"/>`;
+  if(titre) s+=[KO,GOLD,OK2].map((c,k)=>`<circle cx="${x+16+k*14}" cy="${y+16}" r="4" fill="${c}"/>`).join("")+T(x+64,y+21,titre,{a:'start',s:13,c:MUTED,m:1,w:400});
+  if(o.mark) Object.keys(o.mark).forEach(k=>{ s+=`<rect x="${x+6}" y="${ly(+k)}" width="${w-12}" height="${lh-2}" rx="4" fill="${o.mark[k]}" fill-opacity=".18" stroke="${o.mark[k]}" stroke-width="1.5"/>`; });
+  if(o.hl&&o.hl.length) s+=`<rect x="${x+6}" y="${ly(o.hl[0][0])}" width="${w-12}" height="${lh-2}" rx="4" fill="${GOLD}" fill-opacity=".3" stroke="${GOLD}" opacity="0"><set attributeName="opacity" to="1" begin="${o.hl[0][1]}s" fill="freeze"/>${o.hl.map(([k,t])=>`<set attributeName="y" to="${ly(k)}" begin="${t}s" fill="freeze"/>`).join("")}</rect>`;
+  lines.forEach((l,k)=>{ const ind=l.match(/^ */)[0].length;
+    const t=`<text x="${x+16+ind*fs*0.6}" y="${b0+k*lh}" font-size="${fs}" fill="${CREAM}" font-family="ui-monospace,Consolas,monospace">${coul(l.trimStart())}</text>`;
+    s+=o.fade?`<g class="fade" style="animation-delay:${(o.f0||0.2)+k*o.fade}s">${t}</g>`:t; });
+  return s;
+}
+// valeurs qui changent dans le temps : chacune apparaît puis s'efface quand la suivante arrive
+function seq(init,ch,draw){
+  const tl=(init!=null?[[init,0]]:[]).concat(ch); let h="";
+  tl.forEach(([v,t],j)=>{ const nx=tl[j+1];
+    h+=`<g opacity="${t===0?1:0}">${t===0?"":`<set attributeName="opacity" to="1" begin="${t}s" fill="freeze"/>`}${nx?`<set attributeName="opacity" to="0" begin="${nx[1]}s" fill="freeze"/>`:""}${draw(v)}</g>`; });
+  return h;
+}
+const condCol=c=>{ const r=c.split("→")[1]||""; return /True/.test(r)?OK2:/False/.test(r)?KO:CREAM; };
+const card=(x,a,b,c,hi,d)=>`<g class="fade" style="animation-delay:${d}s"><rect x="${x}" y="110" width="210" height="160" rx="12" fill="${hi?GOLD:'#23314F'}"/>${T(x+105,165,a,{s:24,w:800,c:hi?NAVY:GOLD})}${T(x+105,205,b,{s:17,c:hi?NAVY:'#fff'})}${T(x+105,232,c,{s:17,c:hi?NAVY:'#fff'})}</g>`;
+
+// ---- barres ----
+const BASE=330, K=4.4, X=k=>180+k*130, yv=v=>BASE-v*K, fr=v=>String(v).replace(".",",");
+const apres=(d,s)=>`<g opacity="0"><set attributeName="opacity" to="1" begin="${d}s" fill="freeze"/>${s}</g>`;
+function barre(x,v,nom,o={}){ const hh=v*K, col=o.col||"#3B4D73";
+  let r = o.grow!=null
+    ? `<rect x="${x}" y="${BASE}" width="80" height="0" rx="4" fill="${col}"><animate attributeName="height" from="0" to="${hh}" dur="0.9s" begin="${o.grow}s" fill="freeze"/><animate attributeName="y" from="${BASE}" to="${BASE-hh}" dur="0.9s" begin="${o.grow}s" fill="freeze"/></rect>`
+    : `<rect x="${x}" y="${BASE-hh}" width="80" height="${hh}" rx="4" fill="${col}"/>`;
+  const lab=T(x+40,BASE-hh-10,fr(v),{s:20,w:700,c:o.vcol||"#fff"});
+  r += o.grow!=null ? apres(o.grow+0.8,lab) : lab;
+  r += T(x+40,BASE+26,nom,{s:18,c:MUTED});
+  return `<g>${r}</g>`; }
+function ligne(v,lab,col,d,o={}){ const y=yv(v), dash=o.dash?` stroke-dasharray="10 7"`:"";
+  let s = d==null ? `<line x1="165" y1="${y}" x2="800" y2="${y}" stroke="${col}" stroke-width="3"${dash}/>`
+    : `<line x1="165" y1="${y}" x2="165" y2="${y}" stroke="${col}" stroke-width="3"${dash}><animate attributeName="x2" from="165" to="800" dur="1s" begin="${d}s" fill="freeze"/></line>`;
+  const t=T(810,y+(o.dy||6),lab,{a:'start',s:17,c:col});
+  return s+(d==null?t:apres(d+0.9,t)); }
+const SOL=`<line x1="160" y1="${BASE}" x2="800" y2="${BASE}" stroke="#4A5B80" stroke-width="2"/>`;
+const DATA=[["J1",10],["J2",10],["J3",12],["J4",11],["J5",57]];
+const TRI=[["J1",10],["J2",10],["J4",11],["J3",12],["J5",57]];
+const fond=(L,f)=>L.map(([n,v],k)=>barre(X(k),v,n,f?f(k):{})).join("");
+function rang(d,g,lab,a,b,delta,col){
+  const S=22, X0=260; let h=T(60,g+30,lab,{a:'start',s:26,w:800,c:GOLD})+T(250,g+19,"sans J5",{a:'end',s:15,c:MUTED,w:400})+T(250,g+51,"avec J5",{a:'end',s:15,c:MUTED,w:400});
+  [[a,g,"#5B6E94",d],[b,g+32,GOLD,d+1.2]].forEach(([v,y,c,t])=>{
+    h+=`<rect x="${X0}" y="${y}" width="0" height="24" rx="4" fill="${c}"><animate attributeName="width" from="0" to="${v*S}" dur="1s" begin="${t}s" fill="freeze"/></rect>`+apres(t+0.9,T(X0+v*S+10,y+19,fr(v),{a:'start',s:19,w:700})); });
+  return h+apres(d+2.4,T(830,g+42,delta,{s:36,w:800,c:col})); }
+
+const SCENES = [
+ { d:8, sous:"5 joueurs, leurs <b>buts</b> sur la saison. À quoi ressemble un joueur <b>typique</b> ?", draw:()=>
+   SOL+T(480,40,"Buts marqués sur la saison (exemple)",{s:18,c:MUTED,w:400})+fond(DATA,k=>({grow:.4+k*.6,col:k===4?KO:"#3B4D73"})) },
+ { d:9, sous:"La <b>moyenne</b> : on additionne tout et on divise par 5. <b>100 / 5 = 20</b>.", draw:()=>
+   SOL+fond(DATA)+`<g class="fade" style="animation-delay:.5s">${T(410,60,"10 + 10 + 12 + 11 + 57 = 100",{s:24})}</g>`
+   +`<g class="fade" style="animation-delay:2s">${T(410,102,"100 / 5 = 20",{s:30,w:800,c:GOLD})}</g>`+ligne(20,"moyenne = 20",GOLD,3.5,{dash:1}) },
+ { d:9, sous:"Mais <b>aucun joueur n'est à 20</b> ! J5, avec 57 buts, tire la moyenne vers le haut.", draw:()=>{
+   let h=SOL+fond(DATA,k=>({col:k===4?KO:"#3B4D73"}))+ligne(20,"moyenne = 20",GOLD,null,{dash:1});
+   h+=`<g class="fade" style="animation-delay:1s"><rect x="200" y="36" width="420" height="60" rx="10" fill="#0B1426" stroke="${GOLD}" stroke-width="2"/>${T(410,74,"aucun joueur n'est à 20",{s:24,w:800,c:GOLD})}</g>`;
+   h+=`<rect x="${X(4)}" y="${yv(57)}" width="80" height="${57*K}" rx="4" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.35;0" dur="1.2s" begin="3s" repeatCount="3"/></rect>`;
+   h+=`<g class="fade" style="animation-delay:3s">${T(670,170,"J5 tire la moyenne",{a:'end',s:18,c:KO})}${T(670,194,"vers le haut",{a:'end',s:18,c:KO})}<path d="M676,180 L694,180 M686,172 L694,180 L686,188" stroke="${KO}" stroke-width="3" fill="none"/></g>`;
+   return h; } },
+ { d:10, sous:"La <b>médiane</b> : on range les valeurs dans l'ordre et on prend celle <b>du milieu</b> : <b>11</b>.", draw:()=>{
+   let h=SOL+T(480,36,"On range les valeurs dans l'ordre",{s:18,c:MUTED,w:400});
+   [0,1,4].forEach(k=>h+=barre(X(k),DATA[k][1],DATA[k][0]));
+   [[2,130],[3,-130]].forEach(([k,dx])=>{ const b=barre(X(k),DATA[k][1],DATA[k][0]);
+     h+=`<g><set attributeName="opacity" to="0" begin="1.5s" fill="freeze"/>${b}</g>`;
+     h+=`<g opacity="0"><set attributeName="opacity" to="1" begin="1.5s" fill="freeze"/><g><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} 0" dur="1.2s" begin="1.5s" fill="freeze"/>${b}</g></g>`; });
+   h+=apres(3,["1er","2e","3e","4e","5e"].map((t,k)=>T(X(k)+40,384,t,{s:14,c:k===2?GOLD:MUTED,w:400})).join(""));
+   h+=apres(3.6,`<rect x="${X(2)}" y="${yv(11)}" width="80" height="${11*K}" rx="4" fill="${GOLD}"/>${T(X(2)+40,yv(11)-10,"11",{s:20,w:800,c:GOLD})}`);
+   [10,10,11,12,57].forEach((v,k)=>h+=chip(220+k*70,56,60,String(v),k===2?GOLD:"#23314F",4.2+k*.15));
+   h+=`<g class="fade" style="animation-delay:5.4s">${T(395,140,"au milieu : la médiane = 11",{s:22,c:GOLD})}</g>`;
+   return h+ligne(11,"médiane = 11",OK2,6.4); } },
+ { d:9, sous:"Moyenne <b>20</b>, médiane <b>11</b> : laquelle ressemble à un joueur typique ?", draw:()=>{
+   let h=SOL+fond(TRI,k=>({col:k===2?GOLD:k===4?KO:"#3B4D73"}))+ligne(20,"moyenne = 20",GOLD,null,{dash:1})+ligne(11,"médiane = 11",OK2,null);
+   h+=`<g class="fade" style="animation-delay:.5s">${T(400,50,"Laquelle décrit un joueur typique ?",{s:22})}</g>`;
+   h+=`<g class="fade" style="animation-delay:2.5s">${T(400,100,"4 joueurs sur 5 marquent entre 10 et 12",{s:19,c:OK2})}</g>`;
+   h+=`<g class="fade" style="animation-delay:4.5s">${T(400,140,"la médiane (11) leur ressemble, pas la moyenne (20)",{s:19})}</g>`;
+   return h; } },
+ { d:10, sous:"Sans J5 : moyenne <b>10,75</b>, médiane <b>10,5</b>. Les deux sont presque pareilles.", draw:()=>{
+   let h=SOL+fond(TRI.slice(0,4));
+   h+=`<g><animate attributeName="opacity" from="1" to="0.12" dur="0.8s" begin="0.8s" fill="freeze"/>${barre(X(4),57,"J5",{col:KO})}</g>`;
+   h+=`<g class="fade" style="animation-delay:1.5s">${T(740,48,"retiré",{s:20,w:800,c:KO})}</g>`;
+   h+=`<g class="fade" style="animation-delay:2.2s"><rect x="170" y="30" width="500" height="110" rx="10" fill="#0B1426" stroke="#2B3B5C" stroke-width="1.5"/></g>`;
+   h+=`<g class="fade" style="animation-delay:2.5s">${T(420,68,"moyenne = 43 / 4 = 10,75",{s:22,c:GOLD})}</g>`;
+   h+=`<g class="fade" style="animation-delay:4s">${T(420,104,"médiane = (10 + 11) / 2 = 10,5",{s:22,c:OK2})}${T(420,128,"4 valeurs : on prend la moyenne des 2 du milieu",{s:14,c:MUTED,w:400})}</g>`;
+   h+=apres(4,[1,2].map(k=>`<rect x="${X(k)-4}" y="${yv(TRI[k][1])-4}" width="88" height="${TRI[k][1]*K+4}" rx="6" fill="none" stroke="${OK2}" stroke-width="3"/>`).join(""));
+   return h+ligne(10.75,"moyenne = 10,75",GOLD,5.8,{dash:1,dy:-8})+ligne(10.5,"médiane = 10,5",OK2,6.3,{dy:22}); } },
+ { d:9, sous:"Avec J5, la moyenne a sauté de <b>plus de 9</b>, la médiane de <b>0,5</b> seulement.", draw:()=>
+   rang(.3,70,"Moyenne",10.75,20,"+9,25",KO)+rang(3.5,210,"Médiane",10.5,11,"+0,5",OK2)
+   +`<g class="fade" style="animation-delay:6.5s">${T(480,350,"Une seule valeur extrême : la moyenne saute, la médiane bouge à peine.",{s:19})}</g>` },
+ { d:10, sous:"En Python : la <b>somme</b> divisée par le <b>nombre</b>, et la valeur <b>du milieu</b> de la liste triée.", draw:()=>
+   code(40,24,880,170,"stats.py",['buts = [10, 10, 12, 11, 57]','moyenne = sum(buts) / len(buts)  # 100 / 5 = 20.0','mediane = sorted(buts)[len(buts) // 2]  # [10, 10, 11, 12, 57][2] = 11','print(moyenne, mediane)'],{fs:17,lh:30,hl:[[0,.5],[1,2],[2,4],[3,6]]})
+   +`<g class="fade" style="animation-delay:6.8s">${code(40,210,880,80,"terminal",['20.0 11'],{fs:18,top:56})}</g>`
+   +`<g class="fade" style="animation-delay:7.6s">${T(480,330,"Le milieu tombe pile sur une valeur quand leur nombre est impair (ici 5).",{s:16,c:MUTED,w:400})}${T(480,358,"Avec un nombre pair : moyenne des 2 valeurs du milieu.",{s:16,c:MUTED,w:400})}</g>` },
+ { d:9, sous:"À retenir : une valeur <b>extrême</b> tire la moyenne, pas la médiane. Joueur typique : la <b>médiane</b>.", draw:()=>{
+   const L=[["Moyenne","somme / nombre","tirée par les extrêmes"],["Médiane","valeur du milieu","résiste aux extrêmes"],["Valeur extrême","une seule suffit","à tirer la moyenne"],["Joueur typique","décris-le avec","la médiane"]];
+   return L.map(([a,b,c],k)=>card(40+k*230,a,b,c,k===3,.4*k)).join(""); } }
+];
+
+let i=0, lecture=true, minuteur=null;
+const $=id=>document.getElementById(id);
+$("points").innerHTML = SCENES.map((_,k)=>`<i data-k="${k}" title="Scène ${k+1}"></i>`).join("");
+document.querySelectorAll("#points i").forEach(p=>p.onclick=()=>aller(+p.dataset.k));
+function aller(k){
+  i=(k+SCENES.length)%SCENES.length; clearTimeout(minuteur);
+  const svg=$("svg"); svg.innerHTML=SCENES[i].draw(); if(svg.setCurrentTime){ svg.setCurrentTime(0); svg.unpauseAnimations(); } $("sous").innerHTML=SCENES[i].sous;
+  $("compteur").textContent=`scène ${i+1} / ${SCENES.length}`;
+  document.querySelectorAll("#points i").forEach((p,n)=>p.classList.toggle("on",n===i));
+  if(lecture && i<SCENES.length-1) minuteur=setTimeout(()=>aller(i+1), SCENES[i].d*1000);
+}
+$("prec").onclick=()=>aller(i-1); $("suiv").onclick=()=>aller(i+1);
+$("lecture").onclick=()=>{ lecture=!lecture; $("lecture").textContent=lecture?"❚❚ Pause":"▶ Lecture"; if(lecture) aller(i===SCENES.length-1?0:i); else clearTimeout(minuteur); };
+document.addEventListener("keydown",e=>{ if(e.key==="ArrowRight") aller(i+1); if(e.key==="ArrowLeft") aller(i-1); if(e.key===" "){ e.preventDefault(); $("lecture").click(); } });
+aller(0);
+</script>
+</body>
+</html>
