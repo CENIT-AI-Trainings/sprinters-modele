@@ -1,17 +1,18 @@
 {
   "name": "CENIT AI Sprinters",
-  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "image": "ghcr.io/cenit-ai-trainings/sprinters:latest",
   "hostRequirements": { "cpus": 2 },
   "containerEnv": {
     "CENIT_IA_ADRESSE": "http://127.0.0.1:11434",
     "CENIT_IA_MODELE": "qwen2.5:1.5b"
   },
-  "postCreateCommand": "pip install --user -r requirements.txt && bash .devcontainer/installer_ia.sh",
+  "postCreateCommand": "bash .devcontainer/installer_ia.sh > /tmp/installer_ia.log 2>&1 || true",
   "postStartCommand": "bash -c 'command -v ollama >/dev/null && (nohup ollama serve > /tmp/ollama.log 2>&1 &) || true'",
   "customizations": {
     "vscode": {
       "extensions": ["ms-python.python"],
       "settings": {
+        "security.workspace.trust.enabled": false,
         "files.autoSave": "afterDelay",
         "editor.fontSize": 16,
         "editor.fontLigatures": false,
